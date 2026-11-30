@@ -478,7 +478,7 @@ button.danger:hover{background:var(--terra-bg)}
 /* ---------- 상수 · 저장 키 ---------- */
 var $ = function(id){ return document.getElementById(id); };
 var K = {calls:'ydesk.calls.v1', leads:'ydesk.leads.v1', agents:'ydesk.agents.v1', cfg:'ydesk.cfg.v1', meta:'ydesk.meta.v1', sheet:'ydesk.sheet.v1', outbox:'ydesk.outbox.v1'};
-var DEFAULT_AGENTS = ['천서희','강효은','이지은','문예지','신입'];
+var DEFAULT_AGENTS = ['천서희','강효은','이지은','문예지','전소현'];
 var DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1KmzJPAI3BJppZEmuvpgQRmKO_kWC6BeAy6XLnRKUV-E/edit?gid=203917073';
 /* 5석 공유 기본 주소 — 처음 켜면 설정 없이 바로 연결됩니다. (YOONSFLOW 상담접수 공유DB · Apps Script 웹앱) */
 var DEFAULT_SHARE_URL = 'https://script.google.com/macros/s/AKfycbxSWZ5hiKOTSk3OXf-xPgB48fjihgQzGsgepAD_cPOMRJkBPAgxyICJbpNSJn36y4oYEQ/exec';
@@ -515,7 +515,9 @@ function normalizeAgents(list){
   var out = [];
   for(var i = 0; i < 5; i++){
     var v = Array.isArray(list) ? list[i] : null;
-    out.push(v && String(v).trim() ? String(v).trim() : DEFAULT_AGENTS[i]);
+    v = v && String(v).trim() ? String(v).trim() : '';
+    if(v === '신입') v = '전소현'; /* 이전 기본 자리표시 이름 → 실제 상담원 이름 */
+    out.push(v || DEFAULT_AGENTS[i]);
   }
   return out;
 }
