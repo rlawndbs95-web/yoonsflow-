@@ -338,9 +338,9 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
 .vsub-row{display:grid;grid-template-columns:1fr auto 66px;gap:10px;font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;padding:3px 0 3px 7px;border-left:2px solid var(--line-soft)}
 .vsub-row b{font-weight:600;color:var(--ink-2);text-align:right}
 .vsub-row em{font-style:normal;color:var(--muted);font-size:11.5px;text-align:right}
-.vchart{display:flex;align-items:flex-end;gap:9px;overflow-x:auto;padding:6px 2px 2px}
-.vday{flex:1 0 44px;min-width:44px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:196px}
-.vday b{font-size:11px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vchart{display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding:6px 2px 2px}
+.vday{flex:1 0 34px;min-width:34px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:196px}
+.vday b{font-size:10px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.03em}
 .vcol{width:100%;max-width:52px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#8A6749 0%,#6E5544 100%);min-height:3px;transition:height .35s ease}
 .vday.top .vcol{background:linear-gradient(180deg,#C6A279 0%,#96714F 100%)}
 .vday.zero .vcol{background:#EDE4D8}
@@ -3420,7 +3420,7 @@ function violaShort(n){
   n = Math.abs(n);
   var s;
   if(n >= 100000000) s = (n / 100000000).toFixed(1).replace(/\.0$/, '') + '억';
-  else if(n >= 10000) s = Math.round(n / 10000).toLocaleString('ko-KR') + '만';
+  else if(n >= 10000) s = Math.round(n / 10000) + '만';
   else s = String(n);
   return (neg ? '−' : '') + s;
 }
@@ -3532,8 +3532,8 @@ function renderViolaKPI(sel){
   $('violaTotalLabel').textContent = sel.label + ' 누적매출';
   $('violaTotal').innerHTML = salesNfmt(d.totalAmount || 0) + '<span class="unit">원</span>';
   $('violaTotalSub').textContent = '부가세 제외 · 결제 원금 ' + salesWon(d.approvedAmountVat || 0);
-  $('violaCount').innerHTML = salesNfmt(d.approvedCount || 0) + '<span class="unit">/ ' + salesNfmt(d.cancelCount || 0) + '</span>';
-  $('violaCountSub').textContent = '승인 / 취소 · 취소금액 ' + (d.cancelAmountVat ? '−' + salesNfmt(Math.abs(d.cancelAmountVat)) + '원' : '없음');
+  $('violaCount').innerHTML = salesNfmt(d.approvedCount || 0) + '<span class="unit">건</span>';
+  $('violaCountSub').textContent = '승인 / 취소 · 취소 ' + salesNfmt(d.cancelCount || 0) + '건' + (d.cancelCount ? ' −' + salesNfmt(Math.abs(d.cancelAmountVat || 0)) + '원' : '');
   var avg = d.approvedCount > 0 ? (d.totalAmount || 0) / d.approvedCount : 0;
   $('violaAvg').innerHTML = (d.approvedCount > 0 ? salesNfmt(avg) : '–') + (d.approvedCount > 0 ? '<span class="unit">원</span>' : '');
 }
