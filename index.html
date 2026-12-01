@@ -321,8 +321,33 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
 .rate.lo{background:var(--terra-bg);color:var(--terra-ink)}
 .tbl-empty{text-align:center;color:var(--muted);font-size:13.5px;padding:26px 0}
 .sales-note{margin:14px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
-#salesMsg{color:var(--point);font-size:13px;min-height:20px;margin:16px 0 0}
-#salesMsg.err{color:var(--terra-ink)}
+#salesMsg,#violaMsg{color:var(--point);font-size:13px;min-height:20px;margin:16px 0 0}
+#salesMsg.err,#violaMsg.err{color:var(--terra-ink)}
+
+/* ---------- 비올라셀 실시간 매출 (violacell) ---------- */
+.vmeth{padding:2px 0 14px;border-bottom:1px solid var(--line-soft)}
+.vmeth:last-child{border-bottom:0;padding-bottom:2px}
+.vmeth-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:7px}
+.vmeth-name{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--ink)}
+.vmeth-name i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
+.vmeth-amt{font-size:14.5px;font-weight:600;color:var(--deep);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vmeth-amt small{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+.vbar{height:9px;background:#F2EBE1;border-radius:999px;overflow:hidden}
+.vbar i{display:block;height:100%;border-radius:999px;transition:width .35s ease}
+.vsub{margin-top:8px;display:grid;gap:2px}
+.vsub-row{display:grid;grid-template-columns:1fr auto 66px;gap:10px;font-size:12.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;padding:3px 0 3px 7px;border-left:2px solid var(--line-soft)}
+.vsub-row b{font-weight:600;color:var(--ink-2);text-align:right}
+.vsub-row em{font-style:normal;color:var(--muted);font-size:11.5px;text-align:right}
+.vchart{display:flex;align-items:flex-end;gap:9px;overflow-x:auto;padding:6px 2px 2px}
+.vday{flex:1 0 44px;min-width:44px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:196px}
+.vday b{font-size:11px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vcol{width:100%;max-width:52px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#8A6749 0%,#6E5544 100%);min-height:3px;transition:height .35s ease}
+.vday.top .vcol{background:linear-gradient(180deg,#C6A279 0%,#96714F 100%)}
+.vday.zero .vcol{background:#EDE4D8}
+.vday-cap{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vday-cap.on{color:var(--deep);font-weight:600}
+.vtoday{display:inline-flex;align-items:baseline;gap:6px}
+.vtoday small{font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0}
 
 @media(max-width:860px){
   .grid{grid-template-columns:1fr}
@@ -355,6 +380,7 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
   <nav class="sectabs" role="tablist" aria-label="화면 전환">
     <button class="sectab on" type="button" role="tab" aria-selected="true" data-view="desk">상담 데스크</button>
     <button class="sectab" type="button" role="tab" aria-selected="false" data-view="sales">상담자별 매출</button>
+    <button class="sectab" type="button" role="tab" aria-selected="false" data-view="violacell">비올라셀 매출</button>
   </nav>
 </header>
 
@@ -549,6 +575,73 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
     <span id="salesFoot">2026-11-27 스냅샷 · 9/1~내원예약일 기준 월별 집계 · VAT 포함 · 수납액 미확인 건 제외</span>
   </footer>
 </div>
+
+<div id="viewViolacell" hidden>
+  <section class="hero">
+    <div>
+      <p class="eyebrow">VIOLACELL REAL-TIME SALES</p>
+      <h1>비올라셀 실시간 매출</h1>
+      <p class="hero-sub" id="violaSub">비올라셀 결제내역 시트 집계 · 부가세 제외 · 고객명·카드번호는 표시하지 않습니다.</p>
+    </div>
+    <div class="sales-sync">
+      <span class="conn" id="violaSync" role="status">매출 불러오는 중…</span>
+    </div>
+  </section>
+
+  <div class="sales-bar">
+    <div class="mtabs" id="violaMonths" role="tablist" aria-label="월 선택"></div>
+    <div class="sales-sync">
+      <span class="hint" id="violaUpdated" style="margin:0"></span>
+      <button class="small" id="violaRefresh" type="button">매출 새로고침</button>
+    </div>
+  </div>
+
+  <div class="stats sales-stats">
+    <div class="stat"><span>오늘 매출 (TODAY)</span><b id="violaToday">–</b><small id="violaTodaySub"></small></div>
+    <div class="stat"><span id="violaTotalLabel">누적매출</span><b id="violaTotal">–</b><small id="violaTotalSub"></small></div>
+    <div class="stat"><span>결제건수 (승인/취소)</span><b id="violaCount">–</b><small id="violaCountSub"></small></div>
+    <div class="stat"><span>평균 객단가</span><b id="violaAvg">–</b><small>누적매출 ÷ 승인건수 (부가세 제외)</small></div>
+  </div>
+
+  <div class="grid" style="margin-bottom:20px">
+    <section class="panel">
+      <div class="top" style="margin-bottom:16px">
+        <div>
+          <h2 style="margin:0 0 4px">결제수단별 매출</h2>
+          <span class="hint" style="margin:0" id="violaMethodHint">부가세 제외 · 취소 반영</span>
+        </div>
+      </div>
+      <div id="violaMethods"></div>
+    </section>
+
+    <section class="panel">
+      <div class="top" style="margin-bottom:10px">
+        <div>
+          <h2 style="margin:0 0 4px">일별 매출 추이</h2>
+          <span class="hint" style="margin:0" id="violaDayHint"></span>
+        </div>
+      </div>
+      <div class="vchart" id="violaDays"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="top" style="margin-bottom:14px">
+      <div>
+        <h2 style="margin:0 0 4px">최근 승인 / 취소</h2>
+        <span class="hint" style="margin:0">일시 · 수단 · 구분 · 금액만 표시합니다 (고객명·카드번호·승인번호 없음).</span>
+      </div>
+    </div>
+    <div id="violaRecent"></div>
+  </section>
+
+  <p id="violaMsg" role="status"></p>
+
+  <footer class="data">
+    <span>집계 기준</span>
+    <span id="violaFoot">승인·취소 합계 ÷ 1.1 (부가세 제외) · 최근 결제는 결제 원금 · 고객명·카드번호·승인번호 미표시</span>
+  </footer>
+</div>
 </main>
 
 <div class="modal" id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -580,6 +673,25 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
       </details>
       <span id="shareResult" class="hint" role="status"></span>
     </div>
+
+    <h3>비올라셀 실시간 매출 (Apps Script URL)</h3>
+    <p class="hint" style="margin:0 0 4px"><code>비올라셀 결제내역</code> 시트의 결제 행을 집계해 <b>비올라셀 매출</b> 탭에 보여 줍니다. 고객명·카드번호·승인번호는 전송하지 않고, 60초마다 자동으로 새로고칩니다.</p>
+    <label for="violaUrl">비올라셀 매출 API 주소 (웹앱 /exec)</label>
+    <input id="violaUrl" placeholder="https://script.google.com/macros/s/AKfy…/exec" autocomplete="off" spellcheck="false">
+    <div class="share-actions">
+      <button type="button" class="small" id="testViola">연결 테스트</button>
+      <span id="violaResult" class="hint" role="status"></span>
+    </div>
+    <p class="hint">주소를 비우고 저장하면 내장 집계 스냅샷으로 표시합니다. <code>?violacell_api=…</code> 주소로도 열 수 있습니다.</p>
+    <details class="share-help">
+      <summary>설치 방법</summary>
+      <ol>
+        <li><code>비올라셀 결제내역</code> 스프레드시트 → 확장 프로그램 → Apps Script</li>
+        <li><code>apps-script/ViolacellSales.gs</code> 내용을 붙여넣고 저장</li>
+        <li>배포 → 새 배포 → 웹 앱 · 실행: 나 · 액세스: 모든 사용자</li>
+        <li>나온 <code>/exec</code> 주소를 위에 붙여넣고 저장 → 연결 테스트</li>
+      </ol>
+    </details>
 
     <h3>저장 방식</h3>
     <div class="mode-row">
@@ -647,11 +759,19 @@ function writeJSON(key, value){
 function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2); }
 
 var storedCfg = readJSON(K.cfg, null) || {};
-var cfg = Object.assign({mode:'sheet', remoteBase:'', sheetUrl:DEFAULT_SHEET, sheetName:'', shareUrl:'', shareCleared:false}, storedCfg);
+var cfg = Object.assign({mode:'sheet', remoteBase:'', sheetUrl:DEFAULT_SHEET, sheetName:'', shareUrl:'', shareCleared:false, violaUrl:''}, storedCfg);
 if(!cfg.sheetName && cfg.sheetUrl === DEFAULT_SHEET.split('?')[0]) cfg.sheetUrl = DEFAULT_SHEET;
 /* 저장된 주소가 있으면 그대로 쓰고, 없으면 내장 기본 주소로 연결합니다.
    설정에서 주소를 지우고 저장한 경우(shareCleared)에는 그 선택을 존중해 로컬 저장으로 둡니다. */
 if(!String(cfg.shareUrl || '').trim() && !cfg.shareCleared) cfg.shareUrl = DEFAULT_SHARE_URL;
+/* ?violacell_api=… 로 열면 그 주소를 비올라셀 매출 API 로 씁니다. */
+try{
+  var violaParam = new URLSearchParams(location.search).get('violacell_api');
+  if(violaParam && /^https:\/\//i.test(violaParam)){
+    cfg.violaUrl = violaParam;
+    writeJSON(K.cfg, cfg);
+  }
+}catch(e){ /* 구형 브라우저는 무시 */ }
 var agents = normalizeAgents(readJSON(K.agents, null));
 var calls = readJSON(K.calls, []);
 var leads = [];
@@ -1740,6 +1860,8 @@ function openSettings(){
   $('remoteResult').textContent = '';
   $('shareUrl').value = cfg.shareUrl || '';
   $('shareResult').textContent = '';
+  $('violaUrl').value = cfg.violaUrl || '';
+  $('violaResult').textContent = '';
   updateShareUI();
   updateDataCounts();
   $('settingsModal').hidden = false;
@@ -1768,6 +1890,12 @@ function saveSettings(){
   cfg.shareUrl = $('shareUrl').value.trim();
   /* 비우고 저장하면 기본 내장 주소를 다시 채우지 않고, 다른 주소를 넣으면 그 주소를 씁니다. */
   cfg.shareCleared = !cfg.shareUrl;
+  var prevViola = violaApi();
+  cfg.violaUrl = $('violaUrl').value.trim();
+  if(cfg.violaUrl && !/^https:\/\//i.test(cfg.violaUrl)){
+    flash('비올라셀 매출 주소는 https://script.google.com/macros/s/…/exec 형식이어야 합니다.', true);
+    return;
+  }
   if(cfg.mode === 'remote' && !cfg.remoteBase){
     flash('원격 API 주소를 입력해 주세요.', true);
     return;
@@ -1790,6 +1918,8 @@ function saveSettings(){
   if(cfg.shareUrl !== prevShare) resetShareRuntime();
   else loadCalls();
   refreshFeed(true);
+  if(violaApi() !== prevViola){ violaLiveAt = null; refreshViola(true); }
+  else if(violaApi()) refreshViola(false);
 }
 
 /* ---------- 데모 데이터 ---------- */
@@ -1984,6 +2114,24 @@ function bind(){
   $('settingsModal').addEventListener('click', function(e){ if(e.target === $('settingsModal')) closeSettings(); });
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !$('settingsModal').hidden) closeSettings(); });
   document.querySelectorAll('input[name="mode"]').forEach(function(r){ r.addEventListener('change', toggleRemoteWrap); });
+
+  $('testViola').addEventListener('click', async function(){
+    var out = $('violaResult');
+    var url = $('violaUrl').value.trim();
+    if(!url){ out.textContent = '주소를 입력해 주세요. (배포 → 웹 앱 → /exec 주소)'; return; }
+    if(!/^https:\/\//i.test(url)){ out.textContent = 'https:// 주소를 넣어 주세요.'; return; }
+    out.textContent = '확인 중…';
+    try{
+      var data = await violaJsonp(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=ping', 12000);
+      if(data && data.ok){
+        out.textContent = '연결됨 · 월별 탭 ' + ((data.months || []).join(', ') || '–') + ' · 저장하면 실시간으로 표시됩니다.';
+      }else{
+        out.textContent = '응답은 왔지만 형식이 다릅니다: ' + ((data && data.error) || '알 수 없음');
+      }
+    }catch(e){
+      out.textContent = '연결하지 못했습니다: ' + (e && e.message ? e.message : '') + ' — 배포 권한(액세스: 모든 사용자)을 확인해 주세요.';
+    }
+  });
 
   $('testSheet').addEventListener('click', async function(){
     var out = $('sheetResult');
@@ -2462,18 +2610,26 @@ async function refreshSales(manual){
 }
 
 function showView(view){
-  var v = view === 'sales' ? 'sales' : 'desk';
+  var v = view === 'sales' ? 'sales' : (view === 'violacell' ? 'violacell' : 'desk');
   $('viewDesk').hidden = v !== 'desk';
   $('viewSales').hidden = v !== 'sales';
+  $('viewViolacell').hidden = v !== 'violacell';
   document.querySelectorAll('.sectab').forEach(function(b){
     var on = b.getAttribute('data-view') === v;
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  document.title = v === 'sales' ? '상담자별 매출 · YOONSFLOW CS DESK' : '상담 데스크 · YOONSFLOW CS DESK';
+  document.title = v === 'sales' ? '상담자별 매출 · YOONSFLOW CS DESK'
+    : v === 'violacell' ? '비올라셀 실시간 매출 · YOONSFLOW CS DESK'
+    : '상담 데스크 · YOONSFLOW CS DESK';
   if(v === 'sales'){
     renderSales();
     window.scrollTo({top:0, behavior:'smooth'});
+  }
+  if(v === 'violacell'){
+    renderViola();
+    window.scrollTo({top:0, behavior:'smooth'});
+    if(violaApi() && !violaLiveAt) refreshViola(false);
   }
 }
 function initSales(){
@@ -2508,6 +2664,1068 @@ function initSales(){
   setTimeout(function(){ refreshSales(false); }, 600);
 }
 
+/* ---------- 비올라셀 실시간 매출 ---------- */
+/* 2026-12-01 19:06 기준 집계 스냅샷 — 시트가 비공개라 Apps Script 를 연결하기 전까지 씁니다.
+   고객명·카드번호·승인번호는 담지 않고 집계 숫자만 넣었습니다. (공개 저장소) */
+var VIOLACELL_SNAPSHOT = {
+ "source": "비올라셀 결제내역 시트 집계",
+ "generatedAt": "2026-12-01 19:06 (KST)",
+ "months": [
+  {
+   "month": "12월",
+   "totalAmount": 38091318,
+   "approvedAmountVat": 44175320,
+   "approvedCount": 20,
+   "cancelCount": 1,
+   "cancelAmount": -2068064,
+   "cancelAmountVat": -2274870,
+   "todayDate": "2026-12-01",
+   "todayAmount": 38091318,
+   "todayCount": 20,
+   "byMethod": [
+    {
+     "cat": "card",
+     "label": "카드",
+     "amount": 24415173,
+     "count": 14,
+     "cancelAmount": -2068064,
+     "items": [
+      {
+       "name": "신한",
+       "amount": 5017273,
+       "count": 3,
+       "cancelAmount": 0
+      },
+      {
+       "name": "현대",
+       "amount": 2727273,
+       "count": 1,
+       "cancelAmount": 0
+      },
+      {
+       "name": "외환",
+       "amount": 13381173,
+       "count": 6,
+       "cancelAmount": -2068064
+      },
+      {
+       "name": "KB국민",
+       "amount": 290000,
+       "count": 1,
+       "cancelAmount": 0
+      },
+      {
+       "name": "비씨",
+       "amount": 909091,
+       "count": 1,
+       "cancelAmount": 0
+      },
+      {
+       "name": "우리",
+       "amount": 1617636,
+       "count": 1,
+       "cancelAmount": 0
+      },
+      {
+       "name": "롯데",
+       "amount": 472727,
+       "count": 1,
+       "cancelAmount": 0
+      }
+     ]
+    },
+    {
+     "cat": "pay",
+     "label": "페이",
+     "amount": 12192600,
+     "count": 4,
+     "cancelAmount": 0,
+     "items": [
+      {
+       "name": "알리페이",
+       "amount": 10103400,
+       "count": 3,
+       "cancelAmount": 0
+      },
+      {
+       "name": "위챗페이",
+       "amount": 2089200,
+       "count": 1,
+       "cancelAmount": 0
+      }
+     ]
+    },
+    {
+     "cat": "cash",
+     "label": "현금(영수증)",
+     "amount": 1129000,
+     "count": 1,
+     "cancelAmount": 0,
+     "items": [
+      {
+       "name": "현금영수증",
+       "amount": 1129000,
+       "count": 1,
+       "cancelAmount": 0
+      }
+     ]
+    },
+    {
+     "cat": "app",
+     "label": "어플",
+     "amount": 354545,
+     "count": 1,
+     "cancelAmount": 0,
+     "items": [
+      {
+       "name": "여신티켓",
+       "amount": 354545,
+       "count": 1,
+       "cancelAmount": 0
+      }
+     ]
+    }
+   ],
+   "byDay": [
+    {
+     "date": "2026-12-01",
+     "amount": 38091318,
+     "count": 20,
+     "cancelAmount": -2068064
+    }
+   ],
+   "recent": [
+    {
+     "date": "2026-12-01",
+     "time": "17:23",
+     "method": "외환",
+     "category": "카드",
+     "amount": 5000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "16:20",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 1241900,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "16:15",
+     "method": "롯데",
+     "category": "카드",
+     "amount": 520000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "16:13",
+     "method": "우리",
+     "category": "카드",
+     "amount": 1779400,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "15:53",
+     "method": "신한",
+     "category": "카드",
+     "amount": 1000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "15:52",
+     "method": "비씨",
+     "category": "카드",
+     "amount": 1000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "15:20",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 3841420,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "15:03",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 4859250,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "14:40",
+     "method": "신한",
+     "category": "카드",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "14:30",
+     "method": "KB국민",
+     "category": "카드",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "14:24",
+     "method": "외환",
+     "category": "카드",
+     "amount": 459800,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "13:37",
+     "method": "외환",
+     "category": "카드",
+     "amount": 1605120,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "13:36",
+     "method": "외환",
+     "category": "카드",
+     "amount": -2274870,
+     "status": "취소"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "13:29",
+     "method": "외환",
+     "category": "카드",
+     "amount": 3199370,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "13:22",
+     "method": "외환",
+     "category": "카드",
+     "amount": 4455000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "12:00",
+     "method": "외환",
+     "category": "카드",
+     "amount": 2274870,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "11:55",
+     "method": "위챗페이",
+     "category": "페이",
+     "amount": 2298120,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "11:53",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 2413070,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "11:09",
+     "method": "현대",
+     "category": "카드",
+     "amount": 3000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "10:52",
+     "method": "신한",
+     "category": "카드",
+     "amount": 4200000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "",
+     "method": "여신티켓",
+     "category": "어플",
+     "amount": 390000,
+     "status": "승인"
+    }
+   ]
+  },
+  {
+   "month": "11월",
+   "totalAmount": 248370918,
+   "approvedAmountVat": 283859290,
+   "approvedCount": 201,
+   "cancelCount": 8,
+   "cancelAmount": -9682982,
+   "cancelAmountVat": -10651280,
+   "todayDate": "2026-11-30",
+   "todayAmount": 51263964,
+   "todayCount": 44,
+   "byMethod": [
+    {
+     "cat": "card",
+     "label": "카드",
+     "amount": 83930055,
+     "count": 95,
+     "cancelAmount": -9180000,
+     "items": [
+      {
+       "name": "신한",
+       "amount": 7306909,
+       "count": 15,
+       "cancelAmount": 0
+      },
+      {
+       "name": "현대",
+       "amount": 6570909,
+       "count": 9,
+       "cancelAmount": -71818
+      },
+      {
+       "name": "외환",
+       "amount": 24781036,
+       "count": 21,
+       "cancelAmount": -8818182
+      },
+      {
+       "name": "KB국민",
+       "amount": 8210000,
+       "count": 11,
+       "cancelAmount": 0
+      },
+      {
+       "name": "비씨",
+       "amount": 5951818,
+       "count": 10,
+       "cancelAmount": 0
+      },
+      {
+       "name": "우리",
+       "amount": 4853927,
+       "count": 6,
+       "cancelAmount": 0
+      },
+      {
+       "name": "롯데",
+       "amount": 2300909,
+       "count": 5,
+       "cancelAmount": -290000
+      },
+      {
+       "name": "삼성",
+       "amount": 23954545,
+       "count": 18,
+       "cancelAmount": 0
+      }
+     ]
+    },
+    {
+     "cat": "pay",
+     "label": "페이",
+     "amount": 148030136,
+     "count": 59,
+     "cancelAmount": -264000,
+     "items": [
+      {
+       "name": "알리페이",
+       "amount": 91677045,
+       "count": 34,
+       "cancelAmount": -264000
+      },
+      {
+       "name": "위챗페이",
+       "amount": 56353091,
+       "count": 25,
+       "cancelAmount": 0
+      }
+     ]
+    },
+    {
+     "cat": "cash",
+     "label": "현금(영수증)",
+     "amount": 14018000,
+     "count": 24,
+     "cancelAmount": -238982,
+     "items": [
+      {
+       "name": "현금영수증",
+       "amount": 14018000,
+       "count": 24,
+       "cancelAmount": -238982
+      }
+     ]
+    },
+    {
+     "cat": "app",
+     "label": "어플",
+     "amount": 2392727,
+     "count": 23,
+     "cancelAmount": 0,
+     "items": [
+      {
+       "name": "바비톡",
+       "amount": 772727,
+       "count": 6,
+       "cancelAmount": 0
+      },
+      {
+       "name": "강남언니",
+       "amount": 1152727,
+       "count": 12,
+       "cancelAmount": 0
+      },
+      {
+       "name": "여신티켓",
+       "amount": 467273,
+       "count": 5,
+       "cancelAmount": 0
+      }
+     ]
+    }
+   ],
+   "byDay": [
+    {
+     "date": "2026-11-23",
+     "amount": 7756336,
+     "count": 11,
+     "cancelAmount": 0
+    },
+    {
+     "date": "2026-11-24",
+     "amount": 35774864,
+     "count": 26,
+     "cancelAmount": -71818
+    },
+    {
+     "date": "2026-11-25",
+     "amount": 30771818,
+     "count": 24,
+     "cancelAmount": 0
+    },
+    {
+     "date": "2026-11-26",
+     "amount": 6015745,
+     "count": 11,
+     "cancelAmount": -148073
+    },
+    {
+     "date": "2026-11-27",
+     "amount": 35884755,
+     "count": 39,
+     "cancelAmount": -1826727
+    },
+    {
+     "date": "2026-11-28",
+     "amount": 61949673,
+     "count": 36,
+     "cancelAmount": -2363636
+    },
+    {
+     "date": "2026-11-29",
+     "amount": 18953764,
+     "count": 10,
+     "cancelAmount": 0
+    },
+    {
+     "date": "2026-11-30",
+     "amount": 51263964,
+     "count": 44,
+     "cancelAmount": -5272727
+    }
+   ],
+   "recent": [
+    {
+     "date": "2026-11-30",
+     "time": "19:27",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "19:26",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "18:55",
+     "method": "신한",
+     "category": "카드",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "18:22",
+     "method": "위챗페이",
+     "category": "페이",
+     "amount": 1000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "18:09",
+     "method": "외환",
+     "category": "카드",
+     "amount": -5800000,
+     "status": "취소"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:55",
+     "method": "비씨",
+     "category": "카드",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:53",
+     "method": "삼성",
+     "category": "카드",
+     "amount": 1300000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:51",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 100000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:37",
+     "method": "위챗페이",
+     "category": "페이",
+     "amount": 110000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:18",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 5026010,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:15",
+     "method": "현대",
+     "category": "카드",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "17:04",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 172000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:59",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 319000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:54",
+     "method": "위챗페이",
+     "category": "페이",
+     "amount": 418000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:50",
+     "method": "비씨",
+     "category": "카드",
+     "amount": 188000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:50",
+     "method": "KB국민",
+     "category": "카드",
+     "amount": 450000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:15",
+     "method": "외환",
+     "category": "카드",
+     "amount": 5800000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:13",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 869000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:08",
+     "method": "우리",
+     "category": "카드",
+     "amount": 121000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "16:06",
+     "method": "외환",
+     "category": "카드",
+     "amount": 3000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "15:24",
+     "method": "우리",
+     "category": "카드",
+     "amount": 2000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "15:01",
+     "method": "롯데",
+     "category": "카드",
+     "amount": 363000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "14:56",
+     "method": "외환",
+     "category": "카드",
+     "amount": 1000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "14:43",
+     "method": "외환",
+     "category": "카드",
+     "amount": 1807850,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "14:35",
+     "method": "외환",
+     "category": "카드",
+     "amount": 1097250,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "14:22",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 990000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "13:52",
+     "method": "위챗페이",
+     "category": "페이",
+     "amount": 242000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "13:48",
+     "method": "KB국민",
+     "category": "카드",
+     "amount": 1138000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "13:47",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 600000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-11-30",
+     "time": "13:05",
+     "method": "삼성",
+     "category": "카드",
+     "amount": 319000,
+     "status": "승인"
+    }
+   ]
+  }
+ ]
+};
+var VIOLACELL_SNAPSHOT_DATE = '2026-12-01 19:06';
+var VIOLA_REFRESH_MS = 60000;
+var VIOLA_LABELS = {card:'카드', pay:'페이', cash:'현금(영수증)', app:'어플', etc:'기타'};
+var VIOLA_CATS = [
+  {key:'card', color:'#6E5544'},
+  {key:'pay', color:'#A9805C'},
+  {key:'cash', color:'#C9A57A'},
+  {key:'app', color:'#D9BE9A'},
+  {key:'etc', color:'#DCCFBE'}
+];
+var violaData = VIOLACELL_SNAPSHOT;
+var violaMonth = '';
+var violaLiveAt = null;
+var violaBusy = false;
+var violaTimer = null;
+
+function violaApi(){ return String(cfg.violaUrl || '').trim(); }
+function violaCatColor(cat){
+  for(var i = 0; i < VIOLA_CATS.length; i++) if(VIOLA_CATS[i].key === cat) return VIOLA_CATS[i].color;
+  return '#DCCFBE';
+}
+function violaShort(n){
+  n = Math.round(Number(n) || 0);
+  var neg = n < 0;
+  n = Math.abs(n);
+  var s;
+  if(n >= 100000000) s = (n / 100000000).toFixed(1).replace(/\.0$/, '') + '억';
+  else if(n >= 10000) s = Math.round(n / 10000).toLocaleString('ko-KR') + '만';
+  else s = String(n);
+  return (neg ? '−' : '') + s;
+}
+function violaClock(d){
+  try{ return d.toLocaleTimeString('ko-KR', {timeZone:'Asia/Seoul', hour12:false}); }
+  catch(e){ return String(d.getHours()) + ':' + String(d.getMinutes()); }
+}
+function violaMonths(){
+  return (violaData.months || []).map(function(m){ return m.month; });
+}
+function violaMerge(months){
+  var out = {month:'전체', totalAmount:0, approvedAmountVat:0, approvedCount:0, cancelCount:0,
+             cancelAmount:0, cancelAmountVat:0, todayDate:'', todayAmount:0, todayCount:0,
+             byMethod:[], byDay:[], recent:[]};
+  var cats = {}, days = {}, recs = [];
+  months.forEach(function(m){
+    out.totalAmount += Number(m.totalAmount) || 0;
+    out.approvedAmountVat += Number(m.approvedAmountVat) || 0;
+    out.approvedCount += Number(m.approvedCount) || 0;
+    out.cancelCount += Number(m.cancelCount) || 0;
+    out.cancelAmount += Number(m.cancelAmount) || 0;
+    out.cancelAmountVat += Number(m.cancelAmountVat) || 0;
+    (m.byMethod || []).forEach(function(g){
+      var c = cats[g.cat] || (cats[g.cat] = {cat:g.cat, label:g.label || VIOLA_LABELS[g.cat] || g.cat,
+                                            amount:0, count:0, cancelAmount:0, items:{}});
+      c.amount += Number(g.amount) || 0;
+      c.count += Number(g.count) || 0;
+      c.cancelAmount += Number(g.cancelAmount) || 0;
+      (g.items || []).forEach(function(it){
+        var x = c.items[it.name] || (c.items[it.name] = {name:it.name, amount:0, count:0, cancelAmount:0});
+        x.amount += Number(it.amount) || 0;
+        x.count += Number(it.count) || 0;
+        x.cancelAmount += Number(it.cancelAmount) || 0;
+      });
+    });
+    (m.byDay || []).forEach(function(day){
+      var x = days[day.date] || (days[day.date] = {date:day.date, amount:0, count:0, cancelAmount:0});
+      x.amount += Number(day.amount) || 0;
+      x.count += Number(day.count) || 0;
+      x.cancelAmount += Number(day.cancelAmount) || 0;
+    });
+    if(m.recent) recs = recs.concat(m.recent);
+  });
+  out.byMethod = VIOLA_CATS.map(function(c){ return c.key; }).filter(function(k){ return cats[k]; }).map(function(k){
+    var c = cats[k];
+    var items = Object.keys(c.items).map(function(n){
+      var it = c.items[n];
+      return {name:it.name, amount:it.amount, count:it.count, cancelAmount:it.cancelAmount};
+    }).filter(function(it){ return it.amount || it.count; });
+    items.sort(function(a, b){ return b.amount - a.amount; });
+    return {cat:c.cat, label:c.label, amount:c.amount, count:c.count, cancelAmount:c.cancelAmount, items:items};
+  });
+  var dayKeys = Object.keys(days).sort();
+  out.byDay = dayKeys.map(function(k){ return days[k]; });
+  if(dayKeys.length){
+    var last = dayKeys[dayKeys.length - 1];
+    out.todayDate = last;
+    out.todayAmount = days[last].amount;
+    out.todayCount = days[last].count;
+  }
+  recs.sort(function(a, b){
+    return String((b.date || '') + (b.time || '')).localeCompare(String((a.date || '') + (a.time || '')));
+  });
+  out.recent = recs.slice(0, 30);
+  return out;
+}
+function violaSelected(){
+  var months = violaData.months || [];
+  if(!months.length) return null;
+  if(violaMonth === 'all' && months.length > 1) return {label:'전체', data:violaMerge(months)};
+  var pick = null;
+  for(var i = 0; i < months.length; i++) if(months[i].month === violaMonth) pick = months[i];
+  if(!pick) pick = months[0];
+  return {label: pick.month, data: pick};
+}
+function setViolaBadge(kind, text){
+  var el = $('violaSync');
+  if(!el) return;
+  el.className = 'conn' + (kind === 'snap' ? ' snap' : (kind === 'loading' ? ' loading' : ''));
+  el.textContent = text;
+}
+function violaMsg(text, isErr){
+  var el = $('violaMsg');
+  if(!el) return;
+  el.textContent = text || '';
+  el.className = isErr ? 'err' : '';
+}
+
+function renderViolaMonths(){
+  var box = $('violaMonths');
+  if(!box) return;
+  var months = violaMonths();
+  var sel = violaSelected();
+  var html = '';
+  months.forEach(function(m){
+    var on = sel && sel.label === m;
+    html += '<button class="mtab' + (on ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-vmonth="' + salesEsc(m) + '">' + salesEsc(m) + '</button>';
+  });
+  if(months.length > 1){
+    var onAll = violaMonth === 'all';
+    html += '<button class="mtab' + (onAll ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (onAll ? 'true' : 'false') + '" data-vmonth="all">전체 (' + salesEsc(months[months.length - 1]) + '~' + salesEsc(months[0]) + ')</button>';
+  }
+  box.innerHTML = html;
+}
+function renderViolaKPI(sel){
+  var d = sel.data;
+  $('violaToday').innerHTML = salesNfmt(d.todayAmount || 0) + '<span class="unit">원</span>';
+  $('violaTodaySub').textContent = (d.todayDate ? d.todayDate.replace(/-/g, '.') : '–') + ' 기준 · ' + salesNfmt(d.todayCount || 0) + '건';
+  $('violaTotalLabel').textContent = sel.label + ' 누적매출';
+  $('violaTotal').innerHTML = salesNfmt(d.totalAmount || 0) + '<span class="unit">원</span>';
+  $('violaTotalSub').textContent = '부가세 제외 · 결제 원금 ' + salesWon(d.approvedAmountVat || 0);
+  $('violaCount').innerHTML = salesNfmt(d.approvedCount || 0) + '<span class="unit">/ ' + salesNfmt(d.cancelCount || 0) + '</span>';
+  $('violaCountSub').textContent = '승인 / 취소 · 취소금액 ' + (d.cancelAmountVat ? '−' + salesNfmt(Math.abs(d.cancelAmountVat)) + '원' : '없음');
+  var avg = d.approvedCount > 0 ? (d.totalAmount || 0) / d.approvedCount : 0;
+  $('violaAvg').innerHTML = (d.approvedCount > 0 ? salesNfmt(avg) : '–') + (d.approvedCount > 0 ? '<span class="unit">원</span>' : '');
+}
+function renderViolaMethods(sel){
+  var box = $('violaMethods');
+  if(!box) return;
+  var d = sel.data, total = d.totalAmount || 0;
+  var groups = (d.byMethod || []).slice().sort(function(a, b){ return (b.amount || 0) - (a.amount || 0); });
+  if(!groups.length){
+    box.innerHTML = '<p class="tbl-empty">집계된 결제가 없습니다.</p>';
+  }else{
+    var html = '';
+    groups.forEach(function(g){
+      var share = total > 0 ? (g.amount || 0) / total * 100 : 0;
+      var color = violaCatColor(g.cat);
+      html += '<div class="vmeth">';
+      html += '<div class="vmeth-row"><span class="vmeth-name"><i style="background:' + color + '"></i>' + salesEsc(g.label || g.cat) + '</span>';
+      html += '<span class="vmeth-amt">' + salesWon(g.amount) + '<small>' + salesNfmt(g.count || 0) + '건 · ' + share.toFixed(1) + '%</small></span></div>';
+      html += '<div class="vbar"><i style="width:' + Math.max(share, 1).toFixed(1) + '%;background:' + color + '"></i></div>';
+      var items = (g.items || []).slice().sort(function(a, b){ return (b.amount || 0) - (a.amount || 0); });
+      if(items.length && g.cat !== 'cash'){
+        html += '<div class="vsub">';
+        items.forEach(function(it){
+          var s2 = (g.amount || 0) > 0 ? (it.amount || 0) / g.amount * 100 : 0;
+          html += '<div class="vsub-row"><span>ㄴ ' + salesEsc(it.name) + '</span><b>' + salesWon(it.amount) + '</b><em>' + salesNfmt(it.count || 0) + '건 · ' + s2.toFixed(0) + '%</em></div>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+    });
+    box.innerHTML = html;
+  }
+  $('violaMethodHint').textContent = sel.label + ' · 부가세 제외 · 취소 반영';
+}
+function renderViolaDays(sel){
+  var box = $('violaDays');
+  if(!box) return;
+  var days = (sel.data.byDay || []).slice().sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); });
+  if(!days.length){
+    box.innerHTML = '<p class="tbl-empty">일별 집계가 없습니다.</p>';
+    $('violaDayHint').textContent = '';
+    return;
+  }
+  var max = 0;
+  days.forEach(function(d){ max = Math.max(max, Number(d.amount) || 0); });
+  if(max <= 0) max = 1;
+  var html = '';
+  days.forEach(function(d){
+    var h = Math.max(3, Math.round((Number(d.amount) || 0) / max * 150));
+    var md = String(d.date || '').slice(5).replace('-', '/');
+    html += '<div class="vday' + (Number(d.amount) === max ? ' top' : '') + (Number(d.amount) ? '' : ' zero') + '" title="' + salesEsc(d.date) + ' · ' + salesWon(d.amount) + ' · ' + salesNfmt(d.count || 0) + '건">';
+    html += '<b>' + violaShort(d.amount) + '</b>';
+    html += '<div class="vcol" style="height:' + h + 'px"></div>';
+    html += '<span class="vday-cap">' + salesEsc(md) + '</span>';
+    html += '</div>';
+  });
+  box.innerHTML = html;
+  $('violaDayHint').textContent = days.length + '일 · 부가세 제외';
+}
+function renderViolaRecent(sel){
+  var box = $('violaRecent');
+  if(!box) return;
+  var list = (sel.data.recent || []).slice().sort(function(a, b){
+    return String((b.date || '') + (b.time || '')).localeCompare(String((a.date || '') + (a.time || '')));
+  }).slice(0, 30);
+  if(!list.length){
+    box.innerHTML = '<p class="tbl-empty">최근 결제 내역이 없습니다.</p>';
+    return;
+  }
+  var html = '<div class="tblwrap"><table class="sales"><thead><tr>' +
+    '<th>일시</th><th>수단</th><th>분류</th><th>금액</th><th>구분</th>' +
+    '</tr></thead><tbody>';
+  list.forEach(function(r){
+    var when = String(r.date || '').slice(5).replace('-', '/') + (r.time ? ' ' + salesEsc(r.time) : '');
+    html += '<tr>' +
+      '<td class="name">' + salesEsc(when) + '</td>' +
+      '<td>' + salesEsc(r.method || '–') + '</td>' +
+      '<td>' + salesEsc(r.category || '–') + '</td>' +
+      '<td>' + salesWon(r.amount) + '</td>' +
+      '<td>' + (r.status === '취소' ? '<span class="rate lo">취소</span>' : '<span class="rate">승인</span>') + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+}
+function renderViolaFooter(){
+  var base = '승인·취소 합계 ÷ 1.1 (부가세 제외) · 최근 결제는 결제 원금 · 고객명·카드번호·승인번호 미표시';
+  if(violaLiveAt){
+    $('violaFoot').textContent = 'Apps Script 실시간 · ' + violaClock(violaLiveAt) + ' 갱신 · ' + base;
+    $('violaUpdated').textContent = violaClock(violaLiveAt) + ' 갱신';
+  }else{
+    $('violaFoot').textContent = VIOLACELL_SNAPSHOT_DATE + ' 스냅샷 · ' + base;
+    $('violaUpdated').textContent = '스냅샷 ' + VIOLACELL_SNAPSHOT_DATE;
+  }
+}
+function renderViola(){
+  var sel = violaSelected();
+  renderViolaMonths();
+  if(!violaLiveAt) setViolaBadge('snap', '스냅샷 (' + VIOLACELL_SNAPSHOT_DATE + ') · Apps Script 연결하면 60초마다 자동 갱신');
+  if(!sel){
+    setViolaBadge('snap', '집계 데이터 없음');
+    return;
+  }
+  renderViolaKPI(sel);
+  renderViolaMethods(sel);
+  renderViolaDays(sel);
+  renderViolaRecent(sel);
+  renderViolaFooter();
+}
+
+/* Apps Script 는 CORS 를 열지 않으므로 JSONP(callback=) 로 받습니다. */
+function violaJsonp(url, timeoutMs){
+  return new Promise(function(resolve, reject){
+    var cb = 'vcCb' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    var script = document.createElement('script');
+    var done = false;
+    var timer = setTimeout(function(){ finish(new Error('응답이 없습니다 (12초)')); }, timeoutMs || 12000);
+    function finish(err, data){
+      if(done) return;
+      done = true;
+      clearTimeout(timer);
+      try{ delete window[cb]; }catch(e){ window[cb] = undefined; }
+      if(script.parentNode) script.parentNode.removeChild(script);
+      if(err) reject(err); else resolve(data);
+    }
+    window[cb] = function(data){ finish(null, data); };
+    script.onerror = function(){ finish(new Error('주소에 연결하지 못했습니다')); };
+    script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb + '&_=' + Date.now();
+    document.head.appendChild(script);
+  });
+}
+async function refreshViola(manual){
+  if(violaBusy) return;
+  var base = violaApi();
+  if(!base){
+    violaData = VIOLACELL_SNAPSHOT;
+    violaLiveAt = null;
+    setViolaBadge('snap', '스냅샷 (' + VIOLACELL_SNAPSHOT_DATE + ') · Apps Script 연결하면 60초마다 자동 갱신');
+    violaMsg(manual ? '설정 → 비올라셀 실시간 매출에 Apps Script 웹앱 주소(/exec)를 넣고 저장하면 실시간으로 바뀝니다.' : '');
+    renderViola();
+    return;
+  }
+  violaBusy = true;
+  var btn = $('violaRefresh');
+  if(btn) btn.disabled = true;
+  setViolaBadge('loading', '비올라셀 시트에서 불러오는 중…');
+  try{
+    var data = await violaJsonp(base + (base.indexOf('?') >= 0 ? '&' : '?') + 'action=summary&months=3');
+    if(!data || data.ok !== true) throw new Error((data && data.error) || '응답을 읽지 못했습니다');
+    var months = (data.months || []).filter(function(m){ return m && m.month; });
+    if(!months.length) throw new Error('집계된 달이 없습니다');
+    violaData = {source:data.sheet || '비올라셀 결제내역', generatedAt:data.generatedAt || '', months:months};
+    violaLiveAt = new Date();
+    setViolaBadge('live', 'Apps Script 실시간 · ' + violaClock(violaLiveAt) + ' 갱신 · 60초 자동');
+    violaMsg('');
+  }catch(e){
+    violaData = VIOLACELL_SNAPSHOT;
+    violaLiveAt = null;
+    setViolaBadge('snap', '스냅샷 (' + VIOLACELL_SNAPSHOT_DATE + ')');
+    violaMsg((manual ? '실시간 연결에 실패해 스냅샷으로 표시합니다. ' : '') +
+      (e && e.message ? e.message : '') +
+      ' — 설정에서 주소와 배포 권한(액세스: 모든 사용자)을 확인해 주세요.', true);
+  }finally{
+    violaBusy = false;
+    if(btn) btn.disabled = false;
+    renderViola();
+  }
+}
+function initViola(){
+  var box = $('violaMonths');
+  if(box) box.addEventListener('click', function(e){
+    var t = e.target;
+    while(t && t !== box && !(t.className && String(t.className).indexOf('mtab') >= 0)) t = t.parentNode;
+    if(!t || t === box) return;
+    var m = t.getAttribute('data-vmonth');
+    if(!m) return;
+    violaMonth = m;
+    if(m !== 'all' && violaMonths().indexOf(m) < 0) violaMonth = '';
+    renderViola();
+  });
+  var btn = $('violaRefresh');
+  if(btn) btn.addEventListener('click', function(){ refreshViola(true); });
+  renderViola();
+  if(violaApi()) setTimeout(function(){ refreshViola(false); }, 400);
+  if(violaTimer) clearInterval(violaTimer);
+  violaTimer = setInterval(function(){
+    var v = $('viewViolacell');
+    if(document.hidden || !v || v.hidden || !violaApi()) return;
+    refreshViola(false);
+  }, VIOLA_REFRESH_MS);
+}
+
 /* ---------- 시작 ---------- */
 function paintDate(){
   var d = new Date();
@@ -2518,6 +3736,7 @@ function boot(){
   bind();
   paintDate();
   initSales();
+  initViola();
   setInterval(function(){ if(!document.hidden && (isSheet() || isRemote())) refreshFeed(true); }, 30000);
   loadLeadsForMode();
   updateModeUI();

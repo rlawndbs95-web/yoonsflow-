@@ -81,6 +81,29 @@ https://rlawndbs95-web.github.io/yoonsflow-/ 에 접속하기만 하면 별도 �
 
 목록은 **날짜 최신순**(같은 날짜면 시트 아래쪽 행이 먼저)으로 정렬되고, 빈 행은 건너뜁니다.
 
+## 비올라셀 실시간 매출
+
+비공개 시트 `비올라셀 결제내역`(`1mzGEddh0OzHHDATOQp0p07X6S8tQ9hCArL4yrmW-C3g`)의 결제 행을
+집계해 보여 주는 세 번째 탭입니다. 시트는 비공개로 두고 Apps Script가 집계 숫자만 내려 줍니다.
+
+- 탭: `상담 데스크 | 상담자별 매출 | 비올라셀 매출`
+- 월 선택: 최근 월 탭 자동(`12월`, `11월` …) + `전체`
+- KPI 4개: 오늘 매출 · 선택 월 누적매출 · 결제건수(승인/취소) · 평균 객단가
+- 결제수단별 매출(카드/페이/현금(영수증)/어플 + 카드사·알리페이·위챗페이·바비톡·강남언니·여신티켓), 일별 추이, 최근 승인/취소 30건
+- 금액 기준: 승인·취소 합계 ÷ 1.1 (부가세 제외) = 시트의 `누적매출` 과 같은 기준. 최근 결제 표는 결제 원금.
+- 연동 주소가 없으면 `index.html`에 내장한 **집계 스냅샷**(`2026-12-01 19:06`)으로 표시합니다.
+
+### 연결 (한 번만)
+
+1. `비올라셀 결제내역` 스프레드시트 → 확장 프로그램 → Apps Script
+2. `apps-script/ViolacellSales.gs` 내용을 붙여넣고 저장
+3. 배포 → 새 배포 → 웹 앱 · 실행: `나` · 액세스: `모든 사용자` → `/exec` 주소 복사
+4. 상담 데스크 → 설정 → **비올라셀 실시간 매출** 칸에 붙여넣고 저장 → `연결 테스트`
+
+- `?violacell_api=https://script.google.com/macros/s/…/exec` 로 열어도 그 주소를 씁니다.
+- 연동되면 60초마다 자동 갱신하고, Apps Script는 55초 캐시로 시트를 1분에 한 번만 읽습니다.
+- 고객명·카드번호·승인번호는 응답에도, 공개 저장소의 스냅샷에도 넣지 않습니다.
+
 ## 원격 API 모드에 대해
 
 기존 사이트(`yoonsflow-call-desk.rlawndbs95.chatgpt.site`)의 `/api/calls`, `/api/leads`는
@@ -105,5 +128,6 @@ GitHub → Settings → Pages → Source: `Deploy from a branch` → `main` / `/
 
 - `index.html` — 앱 전체 (스타일·스크립트 포함, 외부 의존 없음)
 - `apps-script/Code.gs` — 5석 공유용 Apps Script (스프레드시트에 붙여넣는 파일)
+- `apps-script/ViolacellSales.gs` — 비올라셀 실시간 매출 집계용 Apps Script (집계 숫자만 응답)
 - `.nojekyll` — GitHub Pages에서 Jekyll 처리 생략
 - `README.md` — 이 문서
