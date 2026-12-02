@@ -2665,47 +2665,47 @@ function initSales(){
 }
 
 /* ---------- 비올라셀 실시간 매출 ---------- */
-/* 2026-12-01 19:06 기준 집계 스냅샷 — 시트가 비공개라 Apps Script 를 연결하기 전까지 씁니다.
+/* 2026-12-02 20:00 기준 집계 스냅샷 — 시트가 비공개라 Apps Script 를 연결하기 전까지 씁니다.
    고객명·카드번호·승인번호는 담지 않고 집계 숫자만 넣었습니다. (공개 저장소) */
 var VIOLACELL_SNAPSHOT = {
  "source": "비올라셀 결제내역 시트 집계",
- "generatedAt": "2026-12-01 19:06 (KST)",
+ "generatedAt": "2026-12-02 20:00 (KST)",
  "months": [
   {
    "month": "12월",
-   "totalAmount": 38091318,
-   "approvedAmountVat": 44175320,
-   "approvedCount": 20,
+   "totalAmount": 72499255,
+   "approvedAmountVat": 82024050,
+   "approvedCount": 40,
    "cancelCount": 1,
    "cancelAmount": -2068064,
    "cancelAmountVat": -2274870,
-   "todayDate": "2026-12-01",
-   "todayAmount": 38091318,
-   "todayCount": 20,
+   "todayDate": "2026-12-02",
+   "todayAmount": 17403045,
+   "todayCount": 10,
    "byMethod": [
     {
      "cat": "card",
      "label": "카드",
-     "amount": 24415173,
-     "count": 14,
+     "amount": 38855282,
+     "count": 25,
      "cancelAmount": -2068064,
      "items": [
       {
        "name": "신한",
-       "amount": 5017273,
-       "count": 3,
+       "amount": 5772273,
+       "count": 5,
        "cancelAmount": 0
       },
       {
        "name": "현대",
-       "amount": 2727273,
-       "count": 1,
+       "amount": 6473364,
+       "count": 3,
        "cancelAmount": 0
       },
       {
        "name": "외환",
-       "amount": 13381173,
-       "count": 6,
+       "amount": 21951173,
+       "count": 11,
        "cancelAmount": -2068064
       },
       {
@@ -2731,20 +2731,26 @@ var VIOLACELL_SNAPSHOT = {
        "amount": 472727,
        "count": 1,
        "cancelAmount": 0
+      },
+      {
+       "name": "삼성",
+       "amount": 1369018,
+       "count": 2,
+       "cancelAmount": 0
       }
      ]
     },
     {
      "cat": "pay",
      "label": "페이",
-     "amount": 12192600,
-     "count": 4,
+     "amount": 30912245,
+     "count": 9,
      "cancelAmount": 0,
      "items": [
       {
        "name": "알리페이",
-       "amount": 10103400,
-       "count": 3,
+       "amount": 28823045,
+       "count": 8,
        "cancelAmount": 0
       },
       {
@@ -2758,14 +2764,14 @@ var VIOLACELL_SNAPSHOT = {
     {
      "cat": "cash",
      "label": "현금(영수증)",
-     "amount": 1129000,
-     "count": 1,
+     "amount": 2160818,
+     "count": 3,
      "cancelAmount": 0,
      "items": [
       {
        "name": "현금영수증",
-       "amount": 1129000,
-       "count": 1,
+       "amount": 2160818,
+       "count": 3,
        "cancelAmount": 0
       }
      ]
@@ -2773,10 +2779,16 @@ var VIOLACELL_SNAPSHOT = {
     {
      "cat": "app",
      "label": "어플",
-     "amount": 354545,
-     "count": 1,
+     "amount": 570909,
+     "count": 3,
      "cancelAmount": 0,
      "items": [
+      {
+       "name": "강남언니",
+       "amount": 216364,
+       "count": 2,
+       "cancelAmount": 0
+      },
       {
        "name": "여신티켓",
        "amount": 354545,
@@ -2789,12 +2801,178 @@ var VIOLACELL_SNAPSHOT = {
    "byDay": [
     {
      "date": "2026-12-01",
-     "amount": 38091318,
-     "count": 20,
+     "amount": 55096209,
+     "count": 30,
      "cancelAmount": -2068064
+    },
+    {
+     "date": "2026-12-02",
+     "amount": 17403045,
+     "count": 10,
+     "cancelAmount": 0
     }
    ],
    "recent": [
+    {
+     "date": "2026-12-02",
+     "time": "16:22",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 3150000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "16:14",
+     "method": "강남언니",
+     "category": "어플",
+     "amount": 159000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "16:08",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 6345150,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "14:25",
+     "method": "외환",
+     "category": "카드",
+     "amount": 1240000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "13:45",
+     "method": "신한",
+     "category": "카드",
+     "amount": 60500,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "12:35",
+     "method": "현대",
+     "category": "카드",
+     "amount": 2820700,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "12:31",
+     "method": "외환",
+     "category": "카드",
+     "amount": 2000000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "12:07",
+     "method": "현대",
+     "category": "카드",
+     "amount": 1300000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "12:03",
+     "method": "외환",
+     "category": "카드",
+     "amount": 1606000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-02",
+     "time": "11:10",
+     "method": "외환",
+     "category": "카드",
+     "amount": 462000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "20:38",
+     "method": "강남언니",
+     "category": "어플",
+     "amount": 79000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "19:04",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 2819410,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "18:59",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 444000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "18:34",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 5166550,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "18:28",
+     "method": "삼성",
+     "category": "카드",
+     "amount": 354000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "18:27",
+     "method": "현금영수증",
+     "category": "현금(영수증)",
+     "amount": 691000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "18:20",
+     "method": "삼성",
+     "category": "카드",
+     "amount": 1151920,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "18:01",
+     "method": "신한",
+     "category": "카드",
+     "amount": 770000,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "17:53",
+     "method": "알리페이",
+     "category": "페이",
+     "amount": 3110500,
+     "status": "승인"
+    },
+    {
+     "date": "2026-12-01",
+     "time": "17:24",
+     "method": "외환",
+     "category": "카드",
+     "amount": 4119000,
+     "status": "승인"
+    },
     {
      "date": "2026-12-01",
      "time": "17:23",
@@ -2874,96 +3052,11 @@ var VIOLACELL_SNAPSHOT = {
      "category": "카드",
      "amount": 319000,
      "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "14:24",
-     "method": "외환",
-     "category": "카드",
-     "amount": 459800,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "13:37",
-     "method": "외환",
-     "category": "카드",
-     "amount": 1605120,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "13:36",
-     "method": "외환",
-     "category": "카드",
-     "amount": -2274870,
-     "status": "취소"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "13:29",
-     "method": "외환",
-     "category": "카드",
-     "amount": 3199370,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "13:22",
-     "method": "외환",
-     "category": "카드",
-     "amount": 4455000,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "12:00",
-     "method": "외환",
-     "category": "카드",
-     "amount": 2274870,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "11:55",
-     "method": "위챗페이",
-     "category": "페이",
-     "amount": 2298120,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "11:53",
-     "method": "알리페이",
-     "category": "페이",
-     "amount": 2413070,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "11:09",
-     "method": "현대",
-     "category": "카드",
-     "amount": 3000000,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "10:52",
-     "method": "신한",
-     "category": "카드",
-     "amount": 4200000,
-     "status": "승인"
-    },
-    {
-     "date": "2026-12-01",
-     "time": "",
-     "method": "여신티켓",
-     "category": "어플",
-     "amount": 390000,
-     "status": "승인"
     }
-   ]
+   ],
+   "rows": 41,
+   "firstDate": "2026-12-01",
+   "lastDate": "2026-12-02"
   },
   {
    "month": "11월",
@@ -3389,11 +3482,14 @@ var VIOLACELL_SNAPSHOT = {
      "amount": 319000,
      "status": "승인"
     }
-   ]
+   ],
+   "rows": 209,
+   "firstDate": "2026-11-23",
+   "lastDate": "2026-11-30"
   }
  ]
 };
-var VIOLACELL_SNAPSHOT_DATE = '2026-12-01 19:06';
+var VIOLACELL_SNAPSHOT_DATE = '2026-12-02 20:00';
 var VIOLA_REFRESH_MS = 60000;
 var VIOLA_LABELS = {card:'카드', pay:'페이', cash:'현금(영수증)', app:'어플', etc:'기타'};
 var VIOLA_CATS = [

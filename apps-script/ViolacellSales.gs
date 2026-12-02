@@ -1,8 +1,9 @@
 /**
  * 비올라셀 실시간 매출 API (Google Apps Script) — 집계 전용
  * ==================================================================
- * 비공개 스프레드시트 `비올라셀 결제내역`(1mzGEddh0OzHHDATOQp0p07X6S8tQ9hCArL4yrmW-C3g)의
- * 월별 탭(`12월`, `11월` …)을 읽어 "집계 숫자만" 돌려줍니다.
+ * 비공개 스프레드시트 `단말기 결제내역`(1mzGEddh0OzHHDATOQp0p07X6S8tQ9hCArL4yrmW-C3g)의
+ * 월별 탭(`26년_12월(비올라셀)`, `12월` …)을 읽어 "집계 숫자만" 돌려줍니다.
+ * 제이셀 탭(`26년_12월(제이셀)`)과 숨김 탭은 집계에서 제외합니다.
  * 고객명·카드번호·승인번호는 응답에 절대 담지 않습니다.
  *
  * ■ 설치 (한 번만, 스프레드시트 소유 계정으로)
@@ -32,7 +33,9 @@
 
 var SPREADSHEET_ID = '1mzGEddh0OzHHDATOQp0p07X6S8tQ9hCArL4yrmW-C3g';
 var SHEET_TITLE = '비올라셀 결제내역';
-var MONTH_TAB_RE = /^([0-9]{1,2})\s*월$/;
+/* 탭 이름: `12월`, `26년_12월(비올라셀)` 둘 다 인식 (제이셀·숨김 탭은 제외) */
+var MONTH_TAB_RE = /^(?:([0-9]{2,4})년_?)?([0-9]{1,2})월(?:\(비올라셀\))?$/;
+var EXCLUDE_TAB_RE = /제이셀/;
 var VAT_DIVISOR = 1.1;
 var RECENT_LIMIT = 30;
 var CACHE_SECONDS = 55;   /* 화면은 60초마다 새로고침 — 시트를 1분에 한 번만 읽습니다 */
@@ -96,10 +99,10 @@ function summary_(params) {
   }
 
   var tabs = monthTabs_();
-  if (!tabs.length) throw new Error('월별 탭(' + '12월' + ' 형식)을 찾지 못했습니다.');
+  if (!tabs.length) throw new Error('월별 탭(`12월` 또는 `26년_12월(비올라셀)` 형식)을 찾지 못했습니다.');
 
   var want = only
-    ? tabs.filter(function (t) { return t.month === only; })
+    ? tabs.filter(function (t) { return t.month === only || t.label === only; })
     : tabs.slice(0, limit);
   if (!want.length) throw new Error('요청한 달 탭이 없습니다: ' + only);
 
@@ -118,20 +121,42 @@ function summary_(params) {
   return payload;
 }
 
-/** `12월` 형식 탭을 최신 달부터 정렬해 돌려줍니다. */
+/** `12월` / `26년_12월(비올라셀)` 형식 탭을 최신 달부터 정렬해 돌려줍니다.
+ *  제이셀 탭과 숨김 탭은 건너뛰고, 같은 달이 여럿이면 비올라셀 탭을 먼저 씁니다. */
 function monthTabs_() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   var out = [];
   ss.getSheets().forEach(function (sh) {
     var name = String(sh.getName()).replace(/\s+/g, '');
+    if (EXCLUDE_TAB_RE.test(name)) return;
+    try { if (sh.isSheetHidden && sh.isSheetHidden()) return; } catch (err) { /* 숨김 확인 불가 시 통과 */ }
     var m = name.match(MONTH_TAB_RE);
     if (!m) return;
-    var n = Number(m[1]);
+    var n = Number(m[2]);
     if (!(n >= 1 && n <= 12)) return;
-    out.push({ sheet: sh, month: n + '월', num: n });
+    var year = m[1] ? Number(m[1]) : 0;
+    if (year && year < 100) year += 2000;
+    out.push({
+      sheet: sh,
+      month: n + '월',
+      label: year ? (year % 100) + '년 ' + n + '월' : n + '월',
+      num: n,
+      year: year,
+      viola: name.indexOf('비올라셀') >= 0
+    });
   });
-  out.sort(function (a, b) { return b.num - a.num; });
-  return out;
+  out.sort(function (a, b) {
+    if (a.year !== b.year) return b.year - a.year;
+    if (a.num !== b.num) return b.num - a.num;
+    return (b.viola ? 1 : 0) - (a.viola ? 1 : 0);
+  });
+  var seen = {};
+  return out.filter(function (t) {
+    var key = t.year + '-' + t.num;
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
 }
 
 /** 한 달 탭 → 집계 객체 (개인정보 없음) */
