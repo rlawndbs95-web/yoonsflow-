@@ -17,6 +17,11 @@
  *   4. 상담 데스크(https://rlawndbs95-web.github.io/yoonsflow-/) → 설정 →
  *      '비올라셀 실시간 매출 (Apps Script URL)' 칸에 붙여넣고 저장 → 연결 테스트
  *
+ * ■ 배포된 웹 앱 (2026-12-03, 계정 rlawndbs95@gmail.com)
+ *   https://script.google.com/macros/s/AKfycbx7BpmB0nI_yac6W5pxSsom-tjMepKJoLA4ww4TIARZv41toixtm2Vb__eH5PSg-SlmOg/exec
+ *   · 이 주소는 index.html 의 DEFAULT_VIOLA_URL 에 들어 있습니다.
+ *   · 코드를 고친 뒤에는 배포 → 배포 관리 → 수정 → 버전 '새 버전' 으로 다시 배포해야 반영됩니다.
+ *
  * ■ API
  *   GET ?action=ping                    → { ok:true, pong:true, sheet:'비올라셀 결제내역', months:[...] }
  *   GET ?action=summary                 → { ok:true, generatedAt, months:[ 월별 집계 ... ] }
