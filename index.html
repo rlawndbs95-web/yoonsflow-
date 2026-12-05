@@ -4147,8 +4147,8 @@ function renderViolaKPI(sel){
   $('violaTotal').innerHTML = salesNfmt(d.totalAmount || 0) + '<span class="unit">원</span>';
   $('violaTotalSub').textContent = '부가세 포함 ' + salesWon(violaIncl(d));
   $('violaCount').innerHTML = salesNfmt(d.approvedCount || 0) + '<span class="unit">건</span>';
-  $('violaCountSub').textContent = '승인 / 취소 · 취소 ' + salesNfmt(d.cancelCount || 0) + '건' +
-    (d.cancelCount ? ' −' + salesNfmt(Math.abs(d.cancelAmountVat || 0)) + '원(VAT 포함)' : '');
+  $('violaCountSub').textContent = '승인 ' + salesNfmt(d.approvedCount || 0) + '건 · 취소 ' + salesNfmt(d.cancelCount || 0) + '건' +
+    (d.cancelCount ? ' (−' + violaShort(Math.abs(d.cancelAmountVat || 0)) + '원, VAT 포함)' : '');
   var avg = d.approvedCount > 0 ? (d.totalAmount || 0) / d.approvedCount : 0;
   $('violaAvg').innerHTML = (d.approvedCount > 0 ? salesNfmt(avg) : '–') + (d.approvedCount > 0 ? '<span class="unit">원</span>' : '');
 }
