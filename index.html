@@ -4063,18 +4063,33 @@ function violaScopeLabel(){
   for(var i = 0; i < list.length; i++) if(list[i].key === key) return list[i].label;
   return list[0].label;
 }
+/* 그 지점이 실제로 데이터를 가진 달만으로 기간 표기를 만듭니다. (11월에 제이셀 자료가 없으면 26년 12월로 표기) */
+function violaScopeLabelFor(key){
+  var ms = key === 'all' ? violaScopeMonths() : violaClinicMonths(key);
+  if(!ms.length) return violaScopeLabel();
+  var labels = [];
+  ms.forEach(function(m){
+    var l = m.monthLabel || m.month;
+    if(l && labels.indexOf(l) < 0) labels.push(l);
+  });
+  if(!labels.length) return violaScopeLabel();
+  if(labels.length === 1) return labels[0];
+  return labels[labels.length - 1] + '~' + labels[0];
+}
 function violaSelected(){
   var scope = violaScopeMonths();
   if(!scope.length) return null;
   var clinicTxt = '';
   for(var i = 0; i < VIOLA_CLINICS.length; i++) if(VIOLA_CLINICS[i].key === violaClinic) clinicTxt = VIOLA_CLINICS[i].label;
-  var data = violaAgg(violaClinic === 'all' ? 'all' : violaClinic);
+  var key = violaClinic === 'all' ? 'all' : violaClinic;
+  var data = violaAgg(key);
   if(!data){
+    key = 'all';
     data = violaAgg('all');
     if(data) clinicTxt = '전체 합산';
   }
   if(!data) return null;
-  return {label: violaScopeLabel() + ' ' + clinicTxt, scope: violaScopeLabel(), clinic: clinicTxt, data: data};
+  return {label: violaScopeLabelFor(key) + ' ' + clinicTxt, scope: violaScopeLabel(), clinic: clinicTxt, data: data};
 }
 function setViolaBadge(kind, text){
   var el = $('violaSync');
