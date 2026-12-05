@@ -1,9 +1,10 @@
 /**
- * 비올라셀 실시간 매출 API (Google Apps Script) — 집계 전용
+ * 비올라셀 · 제이셀 실시간 매출 API (Google Apps Script) — 집계 전용
  * ==================================================================
  * 비공개 스프레드시트 `단말기 결제내역`(1mzGEddh0OzHHDATOQp0p07X6S8tQ9hCArL4yrmW-C3g)의
- * 월별 탭(`26년_12월(비올라셀)`, `12월` …)을 읽어 "집계 숫자만" 돌려줍니다.
- * 제이셀 탭(`26년_12월(제이셀)`)과 숨김 탭은 집계에서 제외합니다.
+ * 월별 탭을 읽어 "집계 숫자만" 돌려줍니다.
+ *   · 비올라셀 탭: `26년_12월(비올라셀)`, `12월` …
+ *   · 제이셀 탭  : `26년_12월(제이셀)` …
  * 고객명·카드번호·승인번호는 응답에 절대 담지 않습니다.
  *
  * ■ 설치 (한 번만, 스프레드시트 소유 계정으로)
@@ -23,27 +24,42 @@
  *   · 코드를 고친 뒤에는 배포 → 배포 관리 → 수정 → 버전 '새 버전' 으로 다시 배포해야 반영됩니다.
  *
  * ■ API
- *   GET ?action=ping                    → { ok:true, pong:true, sheet:'비올라셀 결제내역', months:[...] }
- *   GET ?action=summary                 → { ok:true, generatedAt, months:[ 월별 집계 ... ] }
- *   GET ?action=summary&months=2        → 최근 2개월만
- *   GET ?action=summary&month=12월       → 그 달만
- *   GET ?callback=cb                    → cb({...}); JSONP (CORS 대비)
+ *   GET ?action=ping                       → { ok:true, pong:true, sheet, months:[...], clinics:[...] }
+ *   GET ?action=summary                    → { ok:true, generatedAt, clinics, months:[ 월별 집계 ... ] }
+ *                                            (clinic 생략 시 비올라셀 — 예전 화면과 호환)
+ *   GET ?action=summary&clinic=all         → 비올라셀 + 제이셀 월별 집계를 함께
+ *   GET ?action=summary&clinic=violacell   → 비올라셀만
+ *   GET ?action=summary&clinic=jecel       → 제이셀만
+ *   GET ?action=summary&months=2           → 최근 2개월만
+ *   GET ?action=summary&month=12월          → 그 달만 (두 지점 모두)
+ *   GET ?callback=cb                       → cb({...}); JSONP (CORS 대비)
  *   오류는 HTTP 200 + { ok:false, error:'...' }.
  *
  * ■ 집계 규칙
  *   - 금액: 탭의 결제 행(승인 + 취소)을 그대로 합산 → 부가세 제외 = 합계 ÷ 1.1 (시트 '누적매출'과 같은 기준).
+ *     `totalAmountInclVat` 은 부가세를 포함한 합계(원금)입니다.
  *   - 승인건수 / 취소건수·금액은 `구분` 열 기준. byMethod·byDay 도 취소를 차감한 순액.
  *   - recent 는 최근 30건의 일시·수단·구분·금액·상태만(개인정보 없음).
  */
 
 var SPREADSHEET_ID = '1mzGEddh0OzHHDATOQp0p07X6S8tQ9hCArL4yrmW-C3g';
 var SHEET_TITLE = '비올라셀 결제내역';
-/* 탭 이름: `12월`, `26년_12월(비올라셀)` 둘 다 인식 (제이셀·숨김 탭은 제외) */
-var MONTH_TAB_RE = /^(?:([0-9]{2,4})년_?)?([0-9]{1,2})월(?:\(비올라셀\))?$/;
-var EXCLUDE_TAB_RE = /제이셀/;
+/* 탭 이름: `12월`, `26년_12월(비올라셀)`, `26년_12월(제이셀)` 을 인식합니다. */
+var MONTH_TAB_RE = /^(?:([0-9]{2,4})년_?)?([0-9]{1,2})월(?:\((비올라셀|제이셀)\))?$/;
 var VAT_DIVISOR = 1.1;
 var RECENT_LIMIT = 30;
 var CACHE_SECONDS = 55;   /* 화면은 60초마다 새로고침 — 시트를 1분에 한 번만 읽습니다 */
+
+/* 지점(브랜드) */
+var CLINICS = [
+  { key: 'violacell', label: '비올라셀' },
+  { key: 'jecel', label: '제이셀' }
+];
+var CLINIC_ORDER = ['violacell', 'jecel'];
+function clinicLabel_(key) {
+  for (var i = 0; i < CLINICS.length; i++) if (CLINICS[i].key === key) return CLINICS[i].label;
+  return key;
+}
 
 /* 결제수단 대분류 */
 var PAY_KEYS = ['알리페이', '위챗페이', '카카오페이', '네이버페이', '삼성페이', '애플페이', '페이코'];
@@ -82,21 +98,37 @@ function doGet(e) {
 
 function ping_() {
   var tabs = monthTabs_();
+  var byClinic = {};
+  CLINIC_ORDER.forEach(function (key) { byClinic[key] = []; });
+  tabs.forEach(function (t) { if (byClinic[t.clinic]) byClinic[t.clinic].push(t.month); });
   return {
     ok: true,
     pong: true,
     sheet: SHEET_TITLE,
-    months: tabs.map(function (t) { return t.month; }),
+    months: byClinic['violacell'] || [],
+    clinics: CLINICS,
+    byClinic: byClinic,
     at: nowIso_()
   };
 }
 
 /* ============================ 요약 ============================ */
 
+function clinicFilter_(params) {
+  var raw = String(params.clinic || '').trim().toLowerCase();
+  if (!raw) return 'violacell';            /* 예전 화면(파라미터 없음)과 호환 */
+  if (raw === 'all' || raw === '전체') return 'all';
+  for (var i = 0; i < CLINICS.length; i++) {
+    if (raw === CLINICS[i].key || raw === CLINICS[i].label) return CLINICS[i].key;
+  }
+  return 'violacell';
+}
+
 function summary_(params) {
   var only = String(params.month || '').trim();
   var limit = Number(params.months || 0) || 3;
-  var cacheKey = 'vcsum_' + (only || 'all') + '_' + limit;
+  var filter = clinicFilter_(params);
+  var cacheKey = 'vcsum2_' + filter + '_' + (only || 'all') + '_' + limit;
   var cache = safeCache_();
   if (cache) {
     var hit = cache.get(cacheKey);
@@ -105,18 +137,32 @@ function summary_(params) {
 
   var tabs = monthTabs_();
   if (!tabs.length) throw new Error('월별 탭(`12월` 또는 `26년_12월(비올라셀)` 형식)을 찾지 못했습니다.');
+  if (filter !== 'all') {
+    tabs = tabs.filter(function (t) { return t.clinic === filter; });
+  }
+  if (!tabs.length) {
+    throw new Error('요청한 지점의 월별 탭이 없습니다: ' + clinicLabel_(filter));
+  }
 
-  var want = only
-    ? tabs.filter(function (t) { return t.month === only || t.label === only; })
-    : tabs.slice(0, limit);
-  if (!want.length) throw new Error('요청한 달 탭이 없습니다: ' + only);
+  if (only) {
+    tabs = tabs.filter(function (t) { return t.key === only || t.month === only || t.label === only; });
+    if (!tabs.length) throw new Error('요청한 달 탭이 없습니다: ' + only);
+  } else {
+    /* 최근 limit 개월만 (달 단위로 잘라 두 지점을 같은 기간으로 맞춥니다) */
+    var keys = [];
+    tabs.forEach(function (t) { if (keys.indexOf(t.key) < 0) keys.push(t.key); });
+    var keep = keys.slice(0, limit);
+    tabs = tabs.filter(function (t) { return keep.indexOf(t.key) >= 0; });
+  }
 
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  var months = want.map(function (t) { return readMonth_(ss, t); });
+  var months = tabs.map(function (t) { return readMonth_(ss, t); });
   var payload = {
     ok: true,
     sheet: SHEET_TITLE,
     generatedAt: nowIso_(),
+    clinic: filter,
+    clinics: CLINICS,
     months: months,
     privacy: '고객명·카드번호·승인번호는 응답에 포함하지 않습니다.'
   };
@@ -126,40 +172,48 @@ function summary_(params) {
   return payload;
 }
 
-/** `12월` / `26년_12월(비올라셀)` 형식 탭을 최신 달부터 정렬해 돌려줍니다.
- *  제이셀 탭과 숨김 탭은 건너뛰고, 같은 달이 여럿이면 비올라셀 탭을 먼저 씁니다. */
+/** 월 탭을 지점·최신 달 기준으로 정렬해 돌려줍니다.
+ *  `제이셀` 처럼 지점이 적힌 탭은 숨김 여부와 상관없이 읽고, 이름에 지점이 없는 탭은 숨김이면 건너뜁니다. */
 function monthTabs_() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   var out = [];
   ss.getSheets().forEach(function (sh) {
     var name = String(sh.getName()).replace(/\s+/g, '');
-    if (EXCLUDE_TAB_RE.test(name)) return;
-    try { if (sh.isSheetHidden && sh.isSheetHidden()) return; } catch (err) { /* 숨김 확인 불가 시 통과 */ }
     var m = name.match(MONTH_TAB_RE);
     if (!m) return;
     var n = Number(m[2]);
     if (!(n >= 1 && n <= 12)) return;
+    var mark = m[3] || '';
+    var clinic = (mark === '제이셀') ? 'jecel' : 'violacell';
+    var labeled = !!mark;
+    if (!labeled) {
+      try { if (sh.isSheetHidden && sh.isSheetHidden()) return; } catch (err) { /* 숨김 확인 불가 시 통과 */ }
+    }
     var year = m[1] ? Number(m[1]) : 0;
     if (year && year < 100) year += 2000;
     out.push({
       sheet: sh,
+      key: (year || 0) + '-' + pad2_(n),
       month: n + '월',
       label: year ? (year % 100) + '년 ' + n + '월' : n + '월',
       num: n,
       year: year,
-      viola: name.indexOf('비올라셀') >= 0
+      clinic: clinic,
+      labeled: labeled
     });
   });
   out.sort(function (a, b) {
     if (a.year !== b.year) return b.year - a.year;
     if (a.num !== b.num) return b.num - a.num;
-    return (b.viola ? 1 : 0) - (a.viola ? 1 : 0);
+    var ca = CLINIC_ORDER.indexOf(a.clinic), cb = CLINIC_ORDER.indexOf(b.clinic);
+    if (ca !== cb) return ca - cb;
+    return (b.labeled ? 1 : 0) - (a.labeled ? 1 : 0);
   });
   var seen = {};
   return out.filter(function (t) {
-    var key = t.year + '-' + t.num;
-    if (seen[key]) return false;
-    seen[key] = true;
+    var dedupe = t.clinic + '|' + t.key;
+    if (seen[dedupe]) return false;
+    seen[dedupe] = true;
     return true;
   });
 }
@@ -219,14 +273,14 @@ function readMonth_(ss, tab) {
     });
   }
 
-  var approved = 0, approvedCount = 0, approvedVat = 0;
+  var approved = 0, approvedCount = 0;
   var cancelAmount = 0, cancelCount = 0;
   var net = 0;
   var byCat = {}, byDay = {};
 
   recs.forEach(function (x) {
     net += x.amount;
-    if (x.status === '승인') { approved += x.amount; approvedVat += x.amount; approvedCount++; }
+    if (x.status === '승인') { approved += x.amount; approvedCount++; }
     else { cancelAmount += x.amount; cancelCount++; }
 
     var c = byCat[x.cat] || (byCat[x.cat] = { amount: 0, count: 0, cancelAmount: 0, items: {} });
@@ -270,15 +324,21 @@ function readMonth_(ss, tab) {
   });
 
   return {
+    clinic: tab.clinic,
+    clinicLabel: clinicLabel_(tab.clinic),
     month: tab.month,
+    monthKey: tab.key,
+    monthLabel: tab.label,
     totalAmount: vat_(net),
-    approvedAmountVat: Math.round(approvedVat),
+    totalAmountInclVat: Math.round(net),
+    approvedAmountVat: Math.round(approved),
     approvedCount: approvedCount,
     cancelCount: cancelCount,
     cancelAmount: vat_(cancelAmount),
     cancelAmountVat: Math.round(cancelAmount),
     todayDate: latest,
     todayAmount: vat_(today.amount),
+    todayAmountInclVat: Math.round(today.amount),
     todayCount: today.count,
     byMethod: byMethod,
     byDay: days,
@@ -388,12 +448,15 @@ function errorText_(err) {
 
 /** 편집기에서 한 번 실행하면 탭·기간·집계 결과를 로그로 보여 줍니다. (개인정보는 찍지 않습니다) */
 function checkViolacell() {
-  var res = summary_({ months: 3 });
-  Logger.log('시트: %s / 탭: %s', SHEET_TITLE, res.months.map(function (m) { return m.month; }).join(', '));
+  var res = summary_({ months: 3, clinic: 'all' });
+  Logger.log('시트: %s / 지점: %s', SHEET_TITLE, res.months.map(function (m) {
+    return m.clinicLabel + ' ' + m.monthLabel;
+  }).join(', '));
   res.months.forEach(function (m) {
-    Logger.log('%s: 누적 %s원(VAT제외) · 승인 %s건 · 취소 %s건 %s원 · 기간 %s~%s',
-      m.month, m.totalAmount, m.approvedCount, m.cancelCount, m.cancelAmountVat, m.firstDate, m.lastDate);
+    Logger.log('%s %s: 누적 %s원(VAT제외) / %s원(VAT포함) · 승인 %s건 · 취소 %s건 %s원 · 기간 %s~%s',
+      m.clinicLabel, m.monthLabel, m.totalAmount, m.totalAmountInclVat,
+      m.approvedCount, m.cancelCount, m.cancelAmountVat, m.firstDate, m.lastDate);
   });
-  Logger.log('배포 → 새 배포 → 웹 앱 (액세스: 모든 사용자) 후 /exec 주소를 상담 데스크 설정에 넣으세요.');
+  Logger.log('배포 → 배포 관리 → 수정 → 버전 "새 버전" 으로 다시 배포해야 반영됩니다.');
   return res.months.length;
 }
