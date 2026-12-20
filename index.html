@@ -385,6 +385,14 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
 .phone-tools[hidden]{display:none}
 header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,206,.75)}
 @media(max-width:860px){.agent-board{grid-template-columns:1fr 1fr}}
+
+.call-pop{position:fixed;right:18px;bottom:18px;z-index:80;width:min(340px,calc(100vw - 36px));background:#fff;border:1px solid var(--line-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:16px 18px}
+.call-pop[hidden]{display:none}
+.call-pop h4{margin:0 0 2px;font-size:12px;letter-spacing:.14em;color:var(--point)}
+.call-pop .cp-num{font-size:22px;font-weight:600;color:var(--deep);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.call-pop .cp-line{font-size:13px;color:var(--ink-2);margin-top:6px;line-height:1.5}
+.call-pop .cp-actions{display:flex;gap:8px;margin-top:12px}
+.call-pop .cp-actions button.primary{margin:0;width:auto;flex:1;padding:10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -404,6 +412,7 @@ header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,
     <button class="sectab on" type="button" role="tab" aria-selected="true" data-view="desk">상담 데스크</button>
     <button class="sectab" type="button" role="tab" aria-selected="false" data-view="sales">상담자별 매출</button>
     <button class="sectab" type="button" role="tab" aria-selected="false" data-view="violacell">비올라셀·제이셀 매출</button>
+    <button class="sectab" type="button" role="tab" aria-selected="false" data-view="calls">통화 분석</button>
   </nav>
 </header>
 
@@ -602,6 +611,41 @@ header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,
   </footer>
 </div>
 
+<div id="viewCalls" hidden>
+<section class="hero">
+<div>
+<p class="eyebrow">CALL ANALYTICS</p>
+<h1>통화 분석</h1>
+<p class="hero-sub">070·통화매니저에서 들어온 통화 기록을 집계합니다. 전화번호는 표시하지 않습니다.</p>
+</div>
+<span class="conn" id="callSync" role="status">통화 기록 주소가 설정되지 않았습니다</span>
+</section>
+<div class="sales-bar">
+<div class="mtabs ctabs" id="callRange" role="tablist" aria-label="기간 선택">
+<button class="mtab on" type="button" data-range="1">오늘</button>
+<button class="mtab" type="button" data-range="7">최근 7일</button>
+<button class="mtab" type="button" data-range="30">최근 30일</button>
+</div>
+<button class="small" id="callRefresh" type="button">새로고침</button>
+</div>
+<div class="stats sales-stats">
+<div class="stat"><span>총 통화</span><b id="cKpiTotal">–</b><small id="cKpiTotalSub"></small></div>
+<div class="stat"><span>응대율 (수신)</span><b id="cKpiRate">–</b><small id="cKpiRateSub"></small></div>
+<div class="stat"><span>평균 통화시간</span><b id="cKpiAvg">–</b><small>응대한 통화 기준</small></div>
+<div class="stat alert-stat" id="cMissStat"><span>부재중 (수신)</span><b id="cKpiMiss">–</b></div>
+</div>
+<section class="panel" style="margin-bottom:20px">
+<h2>상담원별 통화</h2>
+<div class="tblwrap" id="callAgents"></div>
+</section>
+<section class="panel">
+<h2>시간대별 수신</h2>
+<div class="vchart" id="callHours"></div>
+<p class="sales-note">막대 위 숫자는 수신 건수, 연한 막대는 부재중이 많은 시간대입니다.</p>
+</section>
+<p id="callMsg" role="status" style="color:var(--point);font-size:13px;min-height:20px;margin:16px 0 0"></p>
+</div>
+
 <div id="viewViolacell" hidden>
   <section class="hero">
     <div>
@@ -684,6 +728,7 @@ header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,
   </footer>
 </div>
 </main>
+<div class="call-pop" id="callPop" hidden role="alertdialog" aria-live="assertive"></div>
 
 <div class="modal" id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="sheet">
@@ -734,7 +779,16 @@ header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,
       </ol>
     </details>
 
-    <h3>접근 토큰 (보안)</h3>
+    <h3>통화 기록 · CTI (Apps Script URL)</h3>
+<p class="hint" style="margin:0 0 4px"><code>apps-script/CallEvents.gs</code>를 배포한 주소를 넣으면 전화 수신 팝업과 통화 분석이 켜집니다. 접근 토큰이 꼭 필요합니다.</p>
+<label for="callUrl">통화 기록 API 주소 (웹앱 /exec)</label>
+<input id="callUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+<div class="share-actions">
+<button type="button" class="small" id="testCall">연결 테스트</button>
+<button type="button" class="small" id="fakeRing">가짜 수신 테스트</button>
+<span id="callResult" class="hint" role="status"></span>
+</div>
+<h3>접근 토큰 (보안)</h3>
 <p class="hint" style="margin:0 0 4px">Apps Script에 토큰을 설정하면 토큰을 아는 사람만 상담·매출 데이터를 읽고 쓸 수 있습니다. 토큰은 이 브라우저에만 저장되고 저장소 코드에는 들어가지 않습니다.</p>
 <label for="apiToken">접근 토큰</label>
 <input id="apiToken" type="password" autocomplete="off" spellcheck="false" placeholder="Apps Script 스크립트 속성 API_TOKEN 과 같은 값">
@@ -807,7 +861,7 @@ function writeJSON(key, value){
 function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2); }
 
 var storedCfg = readJSON(K.cfg, null) || {};
-var cfg = Object.assign({mode:'sheet', remoteBase:'', sheetUrl:DEFAULT_SHEET, sheetName:'', shareUrl:'', shareCleared:false, violaUrl:'', violaCleared:false, apiToken:'', mask:true, alertOn:false}, storedCfg);
+var cfg = Object.assign({mode:'sheet', remoteBase:'', sheetUrl:DEFAULT_SHEET, sheetName:'', shareUrl:'', shareCleared:false, violaUrl:'', violaCleared:false, apiToken:'', mask:true, alertOn:false, callUrl:''}, storedCfg);
 if(!cfg.sheetName && cfg.sheetUrl === DEFAULT_SHEET.split('?')[0]) cfg.sheetUrl = DEFAULT_SHEET;
 /* 저장된 주소가 있으면 그대로 쓰고, 없으면 내장 기본 주소로 연결합니다.
    설정에서 주소를 지우고 저장한 경우(shareCleared)에는 그 선택을 존중해 로컬 저장으로 둡니다. */
@@ -1916,6 +1970,8 @@ function openSettings(){
   $('shareResult').textContent = '';
   $('violaUrl').value = cfg.violaUrl || '';
   $('apiToken').value = cfg.apiToken || '';
+  $('callUrl').value = cfg.callUrl || '';
+  $('callResult').textContent = '';
   $('violaResult').textContent = '';
   updateShareUI();
   updateDataCounts();
@@ -1949,6 +2005,10 @@ function saveSettings(){
   cfg.violaUrl = $('violaUrl').value.trim();
   cfg.violaCleared = !cfg.violaUrl;
   cfg.apiToken = $('apiToken').value.trim();
+  var prevCall = cfg.callUrl || '';
+  cfg.callUrl = $('callUrl').value.trim();
+  if(cfg.callUrl && !/^https:\/\//i.test(cfg.callUrl)){ flash('통화 기록 주소는 https:// 로 시작해야 합니다.', true); return; }
+  if(cfg.callUrl !== prevCall){ callLoaded = false; callEvents = []; setTimeout(pollCalls, 300); }
   if(cfg.violaUrl && !/^https:\/\//i.test(cfg.violaUrl)){
     flash('비올라셀 매출 주소는 https://script.google.com/macros/s/…/exec 형식이어야 합니다.', true);
     return;
@@ -2667,10 +2727,11 @@ async function refreshSales(manual){
 }
 
 function showView(view){
-  var v = view === 'sales' ? 'sales' : (view === 'violacell' ? 'violacell' : 'desk');
+  var v = view === 'sales' ? 'sales' : view === 'violacell' ? 'violacell' : view === 'calls' ? 'calls' : 'desk';
   $('viewDesk').hidden = v !== 'desk';
   $('viewSales').hidden = v !== 'sales';
   $('viewViolacell').hidden = v !== 'violacell';
+  $('viewCalls').hidden = v !== 'calls';
   document.querySelectorAll('.sectab').forEach(function(b){
     var on = b.getAttribute('data-view') === v;
     b.classList.toggle('on', on);
@@ -2679,6 +2740,7 @@ function showView(view){
   document.title = v === 'sales' ? '상담자별 매출 · YOONSFLOW CS DESK'
     : v === 'violacell' ? '비올라셀·제이셀 실시간 매출 · YOONSFLOW CS DESK'
     : '상담 데스크 · YOONSFLOW CS DESK';
+  if(v === 'calls'){ renderCalls(); pollCalls(); }
   if(v === 'sales'){
     renderSales();
     window.scrollTo({top:0, behavior:'smooth'});
@@ -4531,6 +4593,156 @@ function initAlerts(){
   setInterval(function(){ if(!document.hidden){ renderStats(); renderList(); } }, 30000);
 }
 
+
+/* ---------- CTI: 수신 팝업 · 통화 분석 ---------- */
+var callEvents = [], callLoaded = false, callBusy = false, callSeen = {}, callRange = 1, popTimer = null;
+function callApi(){ return String(cfg.callUrl || '').trim(); }
+function fmtDur(s){ s = Math.round(s || 0); return s >= 60 ? Math.floor(s / 60) + '분 ' + (s % 60) + '초' : s + '초'; }
+function lookupPhone(phone){
+  var k = phoneKey(phone);
+  if(k.length < 9) return {};
+  var cs = calls.filter(function(c){ return phoneKey(c.phone) === k; })
+    .sort(function(a, b){ return new Date(b.created || 0) - new Date(a.created || 0); });
+  var ls = leads.filter(function(l){ return phoneKey(l.phone) === k; });
+  return {call: cs[0], count: cs.length, lead: ls[0]};
+}
+function showCallPopup(ev){
+  var pop = $('callPop'), info = lookupPhone(ev.phone);
+  pop.replaceChildren();
+  pop.append(el('h4', null, ev.direction === 'out' ? '발신' : '전화 수신'));
+  pop.append(el('div', 'cp-num', formatPhone(ev.phone) || '번호 표시 제한'));
+  var name = info.call ? callName(info.call) : (info.lead && info.lead.name) || '';
+  var line = info.call
+    ? name + ' · 재문의 ' + info.count + '건 · 담당 ' + (info.call.agent || '–') + ' · ' + (info.call.state || '')
+    : info.lead ? name + ' · 문의함 고객 (' + (info.lead.channel || '경로 미상') + ') · 아직 접수 전'
+    : '처음 문의하는 번호입니다';
+  pop.append(el('div', 'cp-line', line));
+  if(info.call && info.call.memo) pop.append(el('div', 'cp-line', '최근 메모: ' + info.call.memo.replace(/\s+/g, ' ').slice(0, 80)));
+  var act = el('div', 'cp-actions');
+  var go = el('button', 'primary', info.call ? '상담 열기' : '상담 접수');
+  go.type = 'button';
+  go.onclick = function(){
+    pop.hidden = true;
+    showView('desk');
+    if(info.call) openCall(info.call);
+    else if(info.lead) startFromLead(info.lead);
+    else { resetForm(); $('phone').value = formatPhone(ev.phone); checkDuplicate(); $('phone').focus(); }
+  };
+  var close = el('button', 'small', '닫기');
+  close.type = 'button';
+  close.onclick = function(){ pop.hidden = true; };
+  act.append(go, close);
+  pop.append(act);
+  pop.hidden = false;
+  beep();
+  clearTimeout(popTimer);
+  popTimer = setTimeout(function(){ pop.hidden = true; }, 45000);
+}
+function setCallBadge(text, bad){
+  var b = $('callSync');
+  if(b){ b.textContent = text; b.className = 'conn' + (bad ? ' off' : ''); }
+}
+async function pollCalls(){
+  var base = callApi();
+  if(!base){ setCallBadge('통화 기록 주소가 설정되지 않았습니다 · 설정에서 입력', true); return; }
+  if(callBusy) return;
+  callBusy = true;
+  try{
+    var data = await violaJsonp(base + (base.indexOf('?') >= 0 ? '&' : '?') + 'action=list&limit=1000', 12000);
+    if(!data || data.ok !== true) throw new Error((data && data.error) || '응답 오류');
+    var rows = data.events || [];
+    rows.forEach(function(r){
+      if(callSeen[r.id]) return;
+      callSeen[r.id] = true;
+      var age = Date.now() - Date.parse(r.ts);
+      if(callLoaded && r.event === 'ring' && r.direction !== 'out' && age < 90000) showCallPopup(r);
+    });
+    callLoaded = true;
+    callEvents = rows;
+    setCallBadge('통화 기록 연결 · ' + fmtTime(Date.now()) + ' 갱신', false);
+    if(!$('viewCalls').hidden) renderCalls();
+  }catch(e){
+    setCallBadge('연결 오류 · ' + ((e && e.message) || '') + ' (주소·토큰 확인)', true);
+  }finally{ callBusy = false; }
+}
+function renderCalls(){
+  var since = callRange === 1 ? new Date(dayKey(Date.now()) + 'T00:00:00+09:00').getTime() : Date.now() - callRange * 86400000;
+  var rows = callEvents.filter(function(r){ return r.event === 'end' && Date.parse(r.ts) >= since; });
+  var inc = rows.filter(function(r){ return r.direction !== 'out'; });
+  var ans = inc.filter(function(r){ return r.result !== 'missed' && r.duration_sec > 0; });
+  var talk = rows.filter(function(r){ return r.result !== 'missed' && r.duration_sec > 0; });
+  var miss = inc.length - ans.length;
+  $('cKpiTotal').textContent = rows.length;
+  $('cKpiTotalSub').textContent = '수신 ' + inc.length + ' · 발신 ' + (rows.length - inc.length);
+  $('cKpiRate').textContent = inc.length ? Math.round(ans.length / inc.length * 100) + '%' : '–';
+  $('cKpiRateSub').textContent = inc.length ? ans.length + ' / ' + inc.length + '건 응대' : '';
+  $('cKpiAvg').textContent = talk.length ? fmtDur(talk.reduce(function(s, r){ return s + r.duration_sec; }, 0) / talk.length) : '–';
+  $('cKpiMiss').textContent = miss;
+  $('cMissStat').classList.toggle('on', miss > 0);
+
+  var names = agents.slice();
+  rows.forEach(function(r){ if(r.agent && names.indexOf(r.agent) < 0) names.push(r.agent); });
+  var html = '<table class="sales"><thead><tr><th>상담원</th><th>통화</th><th>수신 응대</th><th>부재중</th><th>평균 통화</th><th>총 통화시간</th></tr></thead><tbody>';
+  names.forEach(function(n){
+    var mine = rows.filter(function(r){ return r.agent === n; });
+    if(!mine.length) return;
+    var mi = mine.filter(function(r){ return r.direction !== 'out'; });
+    var ma = mi.filter(function(r){ return r.result !== 'missed' && r.duration_sec > 0; });
+    var mt = mine.filter(function(r){ return r.result !== 'missed' && r.duration_sec > 0; });
+    var sum = mt.reduce(function(s, r){ return s + r.duration_sec; }, 0);
+    html += '<tr><td class="name">' + salesEsc(n) + '</td><td>' + mine.length + '</td><td>' + ma.length + '/' + mi.length +
+      '</td><td>' + (mi.length - ma.length) + '</td><td>' + (mt.length ? fmtDur(sum / mt.length) : '–') + '</td><td>' + fmtDur(sum) + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  $('callAgents').innerHTML = rows.length ? html : '<div class="tbl-empty">' + (callApi() ? '이 기간의 통화 기록이 없습니다.' : '설정에서 통화 기록 주소를 연결하면 표시됩니다.') + '</div>';
+
+  var byH = [], mx = 1, i;
+  for(i = 0; i < 24; i++) byH.push({n: 0, m: 0});
+  inc.forEach(function(r){
+    var h = Number(new Date(r.ts).toLocaleString('en-GB', {timeZone:'Asia/Seoul', hour:'2-digit', hour12:false})) % 24;
+    byH[h].n++;
+    if(r.result === 'missed' || !r.duration_sec) byH[h].m++;
+  });
+  byH.forEach(function(x){ if(x.n > mx) mx = x.n; });
+  var box = $('callHours');
+  box.replaceChildren();
+  byH.forEach(function(x, h){
+    var d = el('div', 'vday' + (x.n === 0 ? ' zero' : ''));
+    d.append(el('b', null, x.n ? String(x.n) : ''));
+    var col = el('div', 'vcol');
+    col.style.height = Math.max(3, Math.round(x.n / mx * 140)) + 'px';
+    if(x.m && x.m * 2 >= x.n) col.style.background = 'linear-gradient(180deg,#E3A08F 0%,#B54832 100%)';
+    d.append(col, el('span', 'vday-cap', h + '시'));
+    box.append(d);
+  });
+}
+function initCalls(){
+  $('callRange').addEventListener('click', function(e){
+    var t = e.target.closest('[data-range]');
+    if(!t) return;
+    callRange = Number(t.getAttribute('data-range'));
+    $('callRange').querySelectorAll('.mtab').forEach(function(b){ b.classList.toggle('on', b === t); });
+    renderCalls();
+  });
+  $('callRefresh').addEventListener('click', pollCalls);
+  $('fakeRing').addEventListener('click', function(){
+    var n = window.prompt('테스트로 띄울 전화번호를 입력하세요 (예: 010-1234-5678)', '');
+    if(n) showCallPopup({phone: n, direction: 'in'});
+  });
+  $('testCall').addEventListener('click', async function(){
+    var out = $('callResult'), url = $('callUrl').value.trim();
+    if(!/^https:\/\//i.test(url)){ out.textContent = 'https:// 주소를 입력해 주세요.'; return; }
+    out.textContent = '확인 중…';
+    try{
+      var d = await violaJsonp(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=ping', 12000);
+      out.textContent = d && d.ok ? '연결됐습니다 (토큰 통과).' : ((d && d.error) || '응답 형식이 다릅니다.');
+    }catch(e){ out.textContent = '연결하지 못했습니다: ' + ((e && e.message) || '') + ' — 토큰과 배포 권한을 확인해 주세요.'; }
+  });
+  renderCalls();
+  if(callApi()) setTimeout(pollCalls, 600);
+  setInterval(function(){ if(!document.hidden && callApi()) pollCalls(); }, 5000);
+}
+
 /* ---------- 시작 ---------- */
 function paintDate(){
   var d = new Date();
@@ -4543,6 +4755,7 @@ function boot(){
   initSales();
   initViola();
   initAlerts();
+  initCalls();
   setInterval(function(){ if(!document.hidden && (isSheet() || isRemote())) refreshFeed(true); }, 30000);
   loadLeadsForMode();
   updateModeUI();
