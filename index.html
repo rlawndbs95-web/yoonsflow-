@@ -785,6 +785,7 @@ header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,
 <input id="callUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
 <div class="share-actions">
 <button type="button" class="small" id="testCall">연결 테스트</button>
+<input id="fakePhone" type="tel" inputmode="tel" placeholder="테스트 번호 (비우면 010-1234-5678)" autocomplete="off" style="max-width:220px;padding:7px 12px;font-size:13px;border-radius:999px">
 <button type="button" class="small" id="fakeRing">가짜 수신 테스트</button>
 <span id="callResult" class="hint" role="status"></span>
 </div>
@@ -4726,8 +4727,8 @@ function initCalls(){
   });
   $('callRefresh').addEventListener('click', pollCalls);
   $('fakeRing').addEventListener('click', function(){
-    var n = window.prompt('테스트로 띄울 전화번호를 입력하세요 (예: 010-1234-5678)', '');
-    if(n) showCallPopup({phone: n, direction: 'in'});
+    var n = ($('fakePhone') && $('fakePhone').value.trim()) || '010-1234-5678';
+    showCallPopup({phone: n, direction: 'in'});
   });
   $('testCall').addEventListener('click', async function(){
     var out = $('callResult'), url = $('callUrl').value.trim();
