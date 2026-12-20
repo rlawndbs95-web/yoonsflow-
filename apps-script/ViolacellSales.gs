@@ -19,7 +19,7 @@
  *      '비올라셀 실시간 매출 (Apps Script URL)' 칸에 붙여넣고 저장 → 연결 테스트
  *
  * ■ 배포된 웹 앱 (2026-12-03, 계정 rlawndbs95@gmail.com)
- *   https://script.google.com/macros/s/AKfycbx7BpmB0nI_yac6W5pxSsom-tjMepKJoLA4ww4TIARZv41toixtm2Vb__eH5PSg-SlmOg/exec
+ *   https://script.google.com/macros/s/<배포ID>/exec
  *   · 이 주소는 index.html 의 DEFAULT_VIOLA_URL 에 들어 있습니다.
  *   · 코드를 고친 뒤에는 배포 → 배포 관리 → 수정 → 버전 '새 버전' 으로 다시 배포해야 반영됩니다.
  *
@@ -81,6 +81,11 @@ var HEADER_NAMES = ['결제일시', '결제수단', '금액', '구분', '카드�
 function doGet(e) {
   var params = (e && e.parameter) || {};
   var payload;
+  /* 접근 토큰: 스크립트 속성 API_TOKEN 이 설정돼 있으면 토큰이 맞을 때만 응답합니다. */
+  var need = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+  if (need && String(params.token || '') !== need) {
+    return respond_({ ok: false, error: '인증이 필요합니다. 설정의 접근 토큰을 확인해 주세요.' }, params.callback);
+  }
   try {
     var action = String(params.action || 'summary').toLowerCase();
     if (action === 'ping') {

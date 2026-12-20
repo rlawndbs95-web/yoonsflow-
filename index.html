@@ -371,6 +371,20 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
   .stat b{font-size:26px}
   header{padding:13px 5%}
 }
+
+/* ---------- 추가: 상담원 현황 · 알림 · 번호 도구 ---------- */
+.agent-board{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:0 0 20px}
+.agent-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:13px 15px;box-shadow:var(--shadow)}
+.agent-card strong{display:block;font-size:14px;color:var(--deep);margin-bottom:6px}
+.agent-card .ag-row{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);line-height:1.7}
+.agent-card .ag-row b{color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.agent-card.hot{border-color:#F3D8D0;background:var(--terra-bg)}
+.agent-card.hot .ag-row.late b{color:var(--terra-ink)}
+.phone-tools{display:flex;gap:8px;align-items:center;margin-top:8px}
+.phone-tools a{text-decoration:none}
+.phone-tools[hidden]{display:none}
+header .btn-ghost.on{background:rgba(233,225,206,.22);border-color:rgba(233,225,206,.75)}
+@media(max-width:860px){.agent-board{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -382,7 +396,9 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
   <div class="brand-right">
     <span class="seats" id="seatInfo">상담원 <b>5석</b></span>
     <span class="mode-chip" id="modeChip">Google 시트</span>
-    <button id="openSettings" class="btn-ghost" type="button">설정</button>
+    <button id="maskToggle" class="btn-ghost" type="button" title="목록의 전화번호 가운데 자리를 가립니다">번호 가림</button>
+<button id="alertToggle" class="btn-ghost" type="button" title="콜백 임박·지남 시 알림">알림 꺼짐</button>
+<button id="openSettings" class="btn-ghost" type="button">설정</button>
   </div>
   <nav class="sectabs" role="tablist" aria-label="화면 전환">
     <button class="sectab on" type="button" role="tab" aria-selected="true" data-view="desk">상담 데스크</button>
@@ -409,7 +425,9 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
     <div class="stat alert-stat" id="dueStat"><span>콜백 임박·지남</span><b id="dueCount">–</b></div>
   </div>
 
-  <div class="alert" id="dueBanner" hidden>
+  <div class="agent-board" id="agentBoard" aria-label="상담원별 오늘 현황"></div>
+
+<div class="alert" id="dueBanner" hidden>
     <span id="dueText"></span>
     <button class="small" id="dueJump" type="button">목록에서 보기</button>
   </div>
@@ -486,6 +504,7 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
         <input id="name" maxlength="60" placeholder="고객 이름">
         <label for="phone">전화번호</label>
         <input id="phone" type="tel" required maxlength="25" placeholder="010-0000-0000">
+<div class="phone-tools" id="phoneTools" hidden><a class="pill pill-cta" id="telLink" href="#">전화 걸기</a><button type="button" class="small" id="copyPhone">번호 복사</button></div>
         <div id="dupNotice" role="status"></div>
         <div class="two">
           <div><label for="agent">담당 상담원</label><select id="agent"></select></div>
@@ -715,7 +734,11 @@ table.sales tr.total td:last-child{border-radius:0 10px 10px 0}
       </ol>
     </details>
 
-    <h3>저장 방식</h3>
+    <h3>접근 토큰 (보안)</h3>
+<p class="hint" style="margin:0 0 4px">Apps Script에 토큰을 설정하면 토큰을 아는 사람만 상담·매출 데이터를 읽고 쓸 수 있습니다. 토큰은 이 브라우저에만 저장되고 저장소 코드에는 들어가지 않습니다.</p>
+<label for="apiToken">접근 토큰</label>
+<input id="apiToken" type="password" autocomplete="off" spellcheck="false" placeholder="Apps Script 스크립트 속성 API_TOKEN 과 같은 값">
+<h3>저장 방식</h3>
     <div class="mode-row">
       <label><input type="radio" name="mode" value="sheet"> Google 시트 연결</label>
       <label><input type="radio" name="mode" value="local"> 이 브라우저에 저장</label>
@@ -784,7 +807,7 @@ function writeJSON(key, value){
 function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2); }
 
 var storedCfg = readJSON(K.cfg, null) || {};
-var cfg = Object.assign({mode:'sheet', remoteBase:'', sheetUrl:DEFAULT_SHEET, sheetName:'', shareUrl:'', shareCleared:false, violaUrl:'', violaCleared:false}, storedCfg);
+var cfg = Object.assign({mode:'sheet', remoteBase:'', sheetUrl:DEFAULT_SHEET, sheetName:'', shareUrl:'', shareCleared:false, violaUrl:'', violaCleared:false, apiToken:'', mask:true, alertOn:false}, storedCfg);
 if(!cfg.sheetName && cfg.sheetUrl === DEFAULT_SHEET.split('?')[0]) cfg.sheetUrl = DEFAULT_SHEET;
 /* 저장된 주소가 있으면 그대로 쓰고, 없으면 내장 기본 주소로 연결합니다.
    설정에서 주소를 지우고 저장한 경우(shareCleared)에는 그 선택을 존중해 로컬 저장으로 둡니다. */
@@ -939,6 +962,7 @@ function shareUrlWith(params){
   var sep = base.indexOf('?') >= 0 ? '&' : '?';
   var q = [];
   Object.keys(params).forEach(function(k){ q.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k])); });
+  if(cfg.apiToken) q.push('token=' + encodeURIComponent(cfg.apiToken));
   q.push('_=' + Date.now());
   return base + sep + q.join('&');
 }
@@ -1026,7 +1050,7 @@ async function shareWrite(payload){
     redirect:'follow',
     cache:'no-store',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify(payload)
+    body: JSON.stringify(cfg.apiToken ? Object.assign({token: cfg.apiToken}, payload) : payload)
   });
   var text = await res.text();
   var data = null;
@@ -1468,7 +1492,8 @@ function sortCalls(list){
 }
 function callName(c){ return c.lead_name || c.name || '이름 미기재'; }
 
-function renderStats(){
+function renderStats(){ renderStatsCore(); renderAgentBoard(); checkAlerts(); }
+function renderStatsCore(){
   var today = dayKey(Date.now());
   var todays = calls.filter(function(c){ return dayKey(c.created) === today; });
   var due = calls.filter(function(c){ var d = dueInfo(c); return d.rank === 0 || d.rank === 1; });
@@ -1519,7 +1544,7 @@ function renderList(){
     var body = el('div');
     var head = el('div', 'row-head');
     head.append(el('strong', null, callName(c)));
-    if(c.phone) head.append(el('span', 'row-phone', c.phone));
+    if(c.phone) head.append(el('span', 'row-phone', showPhone(c.phone)));
     body.append(head);
 
     var meta = el('div', 'row-meta');
@@ -1606,6 +1631,7 @@ function startFromLead(l){
   $('phone').focus({preventScroll:true});
 }
 function checkDuplicate(){
+  updatePhoneTools();
   var box = $('dupNotice');
   var key = phoneKey($('phone').value);
   var foundCall = key.length >= 9 ? calls.find(function(c){
@@ -1753,7 +1779,7 @@ function feedLine(l){
   var body = el('div');
   var head = el('div', 'row-head');
   head.append(el('strong', null, l.name || '이름 미기재'));
-  if(l.phone) head.append(el('span', 'row-phone', l.phone));
+  if(l.phone) head.append(el('span', 'row-phone', showPhone(l.phone)));
   body.append(head);
 
   var meta = el('div', 'row-meta');
@@ -1889,6 +1915,7 @@ function openSettings(){
   $('shareUrl').value = cfg.shareUrl || '';
   $('shareResult').textContent = '';
   $('violaUrl').value = cfg.violaUrl || '';
+  $('apiToken').value = cfg.apiToken || '';
   $('violaResult').textContent = '';
   updateShareUI();
   updateDataCounts();
@@ -1921,6 +1948,7 @@ function saveSettings(){
   var prevViola = violaApi();
   cfg.violaUrl = $('violaUrl').value.trim();
   cfg.violaCleared = !cfg.violaUrl;
+  cfg.apiToken = $('apiToken').value.trim();
   if(cfg.violaUrl && !/^https:\/\//i.test(cfg.violaUrl)){
     flash('비올라셀 매출 주소는 https://script.google.com/macros/s/…/exec 형식이어야 합니다.', true);
     return;
@@ -4311,7 +4339,7 @@ function violaJsonp(url, timeoutMs){
     }
     window[cb] = function(data){ finish(null, data); };
     script.onerror = function(){ finish(new Error('주소에 연결하지 못했습니다')); };
-    script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb + '&_=' + Date.now();
+    script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + (cfg.apiToken ? 'token=' + encodeURIComponent(cfg.apiToken) + '&' : '') + 'callback=' + cb + '&_=' + Date.now();
     document.head.appendChild(script);
   });
 }
@@ -4400,6 +4428,109 @@ function initViola(){
   }, VIOLA_REFRESH_MS);
 }
 
+
+/* ---------- 추가 기능: 번호 가림 · 전화 도구 · 상담원 현황 · 콜백 알림 ---------- */
+function showPhone(p){
+  if(cfg.mask === false) return p;
+  var d = digits(p);
+  if(d.length < 9) return p;
+  return d.slice(0, d.length >= 11 ? 3 : 2) + '-****-' + d.slice(-4);
+}
+function updatePhoneTools(){
+  var box = $('phoneTools'), d = digits($('phone').value);
+  if(!box) return;
+  box.hidden = d.length < 9;
+  $('telLink').setAttribute('href', d.length >= 9 ? 'tel:' + d : '#');
+}
+function renderAgentBoard(){
+  var box = $('agentBoard');
+  if(!box) return;
+  var today = dayKey(Date.now());
+  box.replaceChildren();
+  agents.forEach(function(a){
+    var mine = calls.filter(function(c){ return c.agent === a; });
+    var t = mine.filter(function(c){ return dayKey(c.created) === today; }).length;
+    var wait = mine.filter(function(c){ return c.state === '콜백 대기'; }).length;
+    var late = mine.filter(function(c){ return dueInfo(c).rank === 0; }).length;
+    var card = el('div', 'agent-card' + (late ? ' hot' : ''));
+    card.append(el('strong', null, a));
+    [['오늘 접수', t], ['콜백 대기', wait], ['지남', late]].forEach(function(r){
+      var row = el('div', 'ag-row' + (r[0] === '지남' ? ' late' : ''));
+      row.append(el('span', null, r[0]), el('b', null, String(r[1])));
+      card.append(row);
+    });
+    box.append(card);
+  });
+}
+var BASE_TITLE = document.title, lastRank = {}, alertSeeded = false, audioCtx = null;
+function beep(){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.25);
+  }catch(e){ /* 소리 재생 불가 환경은 무시 */ }
+}
+function checkAlerts(){
+  var due = 0, fresh = [];
+  calls.forEach(function(c){
+    var r = dueInfo(c).rank;
+    if(r <= 1) due++;
+    var prev = lastRank[c.id];
+    if(r <= 1 && alertSeeded && (prev === undefined || prev > r)) fresh.push(c);
+    lastRank[c.id] = r;
+  });
+  if(calls.length) alertSeeded = true;
+  document.title = (due ? '(' + due + ') ' : '') + BASE_TITLE;
+  if(!cfg.alertOn || !fresh.length) return;
+  beep();
+  if(window.Notification && Notification.permission === 'granted'){
+    try{
+      var c0 = fresh[0];
+      new Notification('콜백 ' + (dueInfo(c0).rank === 0 ? '시간이 지났습니다' : '30분 내 예정'), {
+        body: callName(c0) + (fresh.length > 1 ? ' 외 ' + (fresh.length - 1) + '건' : '') + ' · ' + (c0.agent || ''),
+        tag: 'ydesk-due'
+      });
+    }catch(e){ /* 알림 생성 실패는 무시 */ }
+  }
+}
+function paintToggles(){
+  var a = $('alertToggle'), m = $('maskToggle');
+  a.textContent = cfg.alertOn ? '알림 켜짐' : '알림 꺼짐';
+  a.classList.toggle('on', !!cfg.alertOn);
+  m.textContent = cfg.mask === false ? '번호 표시' : '번호 가림';
+  m.classList.toggle('on', cfg.mask !== false);
+}
+function initAlerts(){
+  paintToggles();
+  updatePhoneTools();
+  $('alertToggle').addEventListener('click', function(){
+    cfg.alertOn = !cfg.alertOn;
+    if(cfg.alertOn){
+      beep();
+      if(window.Notification && Notification.permission === 'default') Notification.requestPermission();
+    }
+    writeJSON(K.cfg, cfg);
+    paintToggles();
+  });
+  $('maskToggle').addEventListener('click', function(){
+    cfg.mask = cfg.mask === false;
+    writeJSON(K.cfg, cfg);
+    paintToggles();
+    renderList(); renderFeed();
+  });
+  $('phone').addEventListener('input', updatePhoneTools);
+  $('copyPhone').addEventListener('click', function(){
+    var v = $('phone').value.trim();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(v).then(function(){ flash('번호를 복사했습니다.'); }, function(){ flash('복사하지 못했습니다.', true); });
+    }
+  });
+  /* 시간이 흐르면 임박·지남 상태가 바뀌므로 30초마다 다시 계산합니다. */
+  setInterval(function(){ if(!document.hidden){ renderStats(); renderList(); } }, 30000);
+}
+
 /* ---------- 시작 ---------- */
 function paintDate(){
   var d = new Date();
@@ -4411,6 +4542,7 @@ function boot(){
   paintDate();
   initSales();
   initViola();
+  initAlerts();
   setInterval(function(){ if(!document.hidden && (isSheet() || isRemote())) refreshFeed(true); }, 30000);
   loadLeadsForMode();
   updateModeUI();
